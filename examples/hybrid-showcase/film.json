@@ -41,13 +41,27 @@
       "id": "deploy",
       "kind": "chapter",
       "backdrop": "mist",
-      "script": "{deploy_title} Shipping a release takes one click. {deploy_screen} Open the release dialog, enter a version, and deploy straight to all 18 edge regions. {deploy_lift} Every region verifies the cutover automatically in under 3 seconds.",
+      "script": "{deploy_title} Shipping a release takes one click. {deploy_diagram} Every build verifies health probes, replicates to 18 regions, and flips traffic with an atomic pointer swap. {deploy_screen} Open the release dialog, enter a version, and deploy straight to all 18 edge regions. {deploy_lift} Every region verifies the cutover automatically in under 3 seconds.",
       "shots": [
         {
           "id": "deploy_title",
           "type": "title",
           "text": "One-click releases",
           "tone": "section"
+        },
+        {
+          "id": "deploy_diagram",
+          "type": "motion",
+          "in": "dissolve",
+          "template": "diagram",
+          "tone": "dark",
+          "subtitle": "HOW IT WORKS",
+          "title": "Zero-downtime edge cutover",
+          "items": [
+            { "badge": "01", "label": "Verify Build", "sub": "Health probes & canary checks pass before traffic shifts", "display": "Pre-flight", "color": "#3B82F6" },
+            { "badge": "02", "label": "Replicate Globally", "sub": "Immutable artifact synced across all 18 edge PoPs", "display": "18 regions", "color": "#8B5CF6" },
+            { "badge": "03", "label": "Atomic Swap", "sub": "Edge routers cut over in one instant pointer update", "display": "2.8s live", "color": "#10B981" }
+          ]
         },
         {
           "id": "deploy_screen",

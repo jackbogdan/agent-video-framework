@@ -113,7 +113,7 @@ export interface PresenterShot extends ShotBase {
 
 export interface MotionShot extends ShotBase {
   type: 'motion';
-  template: 'stack' | 'category' | 'bars' | 'pick' | 'bento' | 'triptych';
+  template: 'stack' | 'category' | 'bars' | 'pick' | 'bento' | 'triptych' | 'diagram';
   bleed?: boolean;
   areas?: string[];
   step?: boolean;
@@ -460,8 +460,20 @@ export function validateFilm(raw: unknown): { ok: boolean; issues: FilmIssue[] }
   else if (first.shots[0]?.say && (first.shots[0].sayAt ?? 0) < 1) {
     style('$.acts[0].shots[0].sayAt', 'cold opens give picture and music ≥1s before the first word');
   }
-  const chapters = film.acts.filter(a => a.kind === 'chapter').length;
-  if (chapters > 5) style('$.acts', `${chapters} chapters; announce at most 3–5`);
+  const chapters = film.acts.filter(a => a.kind === 'chapter');
+  if (chapters.length > 5) style('$.acts', `${chapters.length} chapters; announce at most 3–5`);
+  if (chapters.length >= 2) {
+    const explanatoryTemplates = new Set(['diagram', 'bars', 'triptych', 'pick', 'stack', 'category']);
+    const hasExplanatoryInterstitial = chapters.some(a =>
+      a.shots.some(s => s.type === 'motion' && explanatoryTemplates.has(s.template)),
+    );
+    if (!hasExplanatoryInterstitial) {
+      style(
+        '$.acts',
+        'chapters rely only on screen recordings and title cards; add at least one explanatory motion interstitial (diagram, bars, triptych, or pick) to visually break down how a core concept works',
+      );
+    }
+  }
   const lastShot = film.acts[film.acts.length - 1].shots.at(-1);
   if (lastShot?.type !== 'endcard') style('$.acts', 'films end on an endcard');
 

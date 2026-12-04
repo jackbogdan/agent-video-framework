@@ -645,4 +645,45 @@ describe('scripted acts (one continuous take)', () => {
     expect(issues.some(m => m.includes('before recorded interactions finish'))).toBe(true);
     expect(issues.some(m => m.includes('only played through'))).toBe(true);
   });
+
+  it('lints multi-chapter films for explanatory interstitial variety and accepts diagram/bars', () => {
+    const screenOnly: Film = {
+      ...film([]),
+      acts: [
+        { id: 'open', kind: 'open', shots: [{ type: 'title', text: 'Hi' }] },
+        { id: 'c1', kind: 'chapter', shots: [{ type: 'title', text: 'One', tone: 'section' }, { type: 'screen', src: 'a.mp4' }] },
+        { id: 'c2', kind: 'chapter', shots: [{ type: 'title', text: 'Two', tone: 'section' }, { type: 'screen', src: 'b.mp4' }] },
+        { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'End' }] },
+      ],
+    };
+    const r1 = validateFilm(screenOnly);
+    expect(r1.ok).toBe(true);
+    expect(r1.issues.some(i => i.level === 'style' && i.message.includes('explanatory motion interstitial'))).toBe(true);
+
+    const varied: Film = {
+      ...screenOnly,
+      acts: [
+        screenOnly.acts[0],
+        {
+          id: 'c1',
+          kind: 'chapter',
+          shots: [
+            { type: 'title', text: 'One', tone: 'section' },
+            {
+              type: 'motion',
+              template: 'diagram',
+              title: 'How it works',
+              items: [{ badge: '01', label: 'Build' }, { badge: '02', label: 'Verify' }],
+            },
+            { type: 'screen', src: 'a.mp4' },
+          ],
+        },
+        screenOnly.acts[2],
+        screenOnly.acts[3],
+      ],
+    };
+    const r2 = validateFilm(varied);
+    expect(r2.ok).toBe(true);
+    expect(r2.issues.some(i => i.message.includes('explanatory motion interstitial'))).toBe(false);
+  });
 });

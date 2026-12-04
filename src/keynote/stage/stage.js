@@ -417,13 +417,129 @@
   const maskIcon = (node, url) => {
     node.style.webkitMaskImage = `url("${url}")`; node.style.maskImage = `url("${url}")`;
   };
-  function motionTriptych(root, s) {
-    flat(root, s.data.tone);
-    const W = film.canvas.width, H = film.canvas.height;
+  function motionDiagram(root, s) {
+    const isEditorial = film.theme?.surfaceStyle === 'editorial';
+    const isDark = s.data.tone ? s.data.tone === 'dark' : film.theme?.mode === 'dark';
+    flat(root, isEditorial ? 'brand-ed' : (isDark ? 'bento-dark' : 'bento'));
+    if (isDark && !isEditorial) root.classList.add('bento-dark');
+    if (isEditorial) {
+      root.classList.add('bento-editorial');
+      const bar = el('div', 'editorial-accent-bar', root);
+      el('span', 'ea-1', bar);
+      el('span', 'ea-2', bar);
+      el('span', 'ea-3', bar);
+    }
+    const wrap = el('div', 'diag-wrap', root);
+    const head = el('div', 'diag-head', wrap);
+    if (s.data.subtitle) el('div', 'diag-kicker', head, s.data.subtitle);
+    if (s.data.title) el('div', 'diag-title', head, s.data.title);
+    const row = el('div', 'diag-row', wrap);
+    const themeColors = [
+      film.theme?.accentA || film.theme?.accent || '#3a7bfd',
+      film.theme?.accentB || '#a45cf6',
+      film.theme?.accentC || '#10b981',
+      film.theme?.accentD || '#f59e0b',
+    ];
     const items = s.data.items || [];
-    const size = 400, gap = 110;
+    const nodes = [];
+    const arrows = [];
+    items.forEach((it, i) => {
+      const color = it.color || themeColors[i % themeColors.length];
+      const card = el('div', 'diag-card', row);
+      card.style.setProperty('--step-c', color);
+      const top = el('div', 'diag-card-top', card);
+      el('span', 'diag-badge', top, it.badge || String(i + 1).padStart(2, '0'));
+      if (it.display) el('span', 'diag-tag', top, it.display);
+      el('div', 'diag-label', card, it.label || '');
+      if (it.sub) el('div', 'diag-sub', card, it.sub);
+      nodes.push({ card, color });
+      if (i < items.length - 1) {
+        const conn = el('div', 'diag-conn', row);
+        const svg = svgEl('svg', { class: 'diag-arrow-svg', viewBox: '0 0 64 24' }, conn);
+        const line = svgEl('line', {
+          x1: 2, y1: 12, x2: 52, y2: 12,
+          stroke: color, 'stroke-width': '2.6', 'stroke-linecap': 'round',
+          'stroke-dasharray': '50', 'stroke-dashoffset': '50',
+        }, svg);
+        const tip = svgEl('path', {
+          d: 'M 46 5 L 56 12 L 46 19',
+          fill: 'none', stroke: color, 'stroke-width': '2.6',
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+          opacity: '0',
+        }, svg);
+        arrows.push({ line, tip });
+      }
+    });
+    const times = s.itemAt && s.itemAt.length === items.length
+      ? s.itemAt
+      : items.map((_, i) => 0.28 + i * 0.48);
+    return (lt) => {
+      const hp = smooth(lt / 0.35);
+      head.style.opacity = String(hp);
+      head.style.transform = `translateY(${(1 - hp) * 16}px)`;
+      nodes.forEach((n, i) => {
+        const since = lt - times[i];
+        const q = spring(since, 0.48);
+        n.card.style.opacity = String(clamp(since / 0.18, 0, 1));
+        n.card.style.transform = `translateY(${(1 - q) * 28}px)`;
+      });
+      arrows.forEach((a, i) => {
+        const startA = times[i] + 0.18;
+        const p = kease(clamp((lt - startA) / 0.34, 0, 1));
+        a.line.setAttribute('stroke-dashoffset', (50 * (1 - p)).toFixed(1));
+        a.tip.setAttribute('opacity', String(clamp((p - 0.65) / 0.35, 0, 1)));
+      });
+    };
+  }
+
+  function motionTriptych(root, s) {
+    const isEditorial = film.theme?.surfaceStyle === 'editorial';
+    const isDark = s.data.tone ? s.data.tone === 'dark' : film.theme?.mode === 'dark';
+    flat(root, isEditorial ? 'brand-ed' : (isDark ? 'bento-dark' : 'bento'));
+    if (isDark && !isEditorial) root.classList.add('bento-dark');
+    if (isEditorial) {
+      root.classList.add('bento-editorial');
+      const bar = el('div', 'editorial-accent-bar', root);
+      el('span', 'ea-1', bar);
+      el('span', 'ea-2', bar);
+      el('span', 'ea-3', bar);
+    }
+    const items = s.data.items || [];
+    const hasIcons = Boolean(s.icons && s.icons.some(Boolean));
+    if (!hasIcons) {
+      const wrap = el('div', 'tri-wrap', root);
+      if (s.data.title) el('div', 'diag-title tri-head-title', wrap, s.data.title);
+      const row = el('div', 'tri-cards', wrap);
+      const themeColors = [
+        film.theme?.accentA || film.theme?.accent || '#3a7bfd',
+        film.theme?.accentB || '#a45cf6',
+        film.theme?.accentC || '#10b981',
+      ];
+      const cards = items.map((it, i) => {
+        const color = it.color || themeColors[i % themeColors.length];
+        const card = el('div', 'tri-card', row);
+        card.style.setProperty('--step-c', color);
+        el('div', 'tri-card-num', card, it.badge || it.display || String(i + 1).padStart(2, '0'));
+        el('div', 'tri-card-label', card, it.label || '');
+        if (it.sub) el('div', 'tri-card-sub', card, it.sub);
+        return { card, color };
+      });
+      const times = s.itemAt && s.itemAt.length === items.length
+        ? s.itemAt
+        : items.map((_, i) => 0.22 + i * 0.32);
+      return (lt) => {
+        cards.forEach((c, i) => {
+          const since = lt - times[i];
+          const q = spring(since, 0.48);
+          c.card.style.opacity = String(clamp(since / 0.18, 0, 1));
+          c.card.style.transform = `translateY(${(1 - q) * 32}px)`;
+        });
+      };
+    }
+    const W = film.canvas.width, H = film.canvas.height;
+    const size = Math.round(H * 0.37), gap = Math.round(H * 0.1);
     const total = items.length * size + (items.length - 1) * gap;
-    const x0 = (W - total) / 2, y0 = H / 2 - size / 2 - 44;
+    const x0 = (W - total) / 2, y0 = H / 2 - size / 2 - Math.round(H * 0.05);
     const focus = el('div', 'tri-focus', root);
     const tiles = items.map((it, i) => {
       const x = x0 + i * (size + gap);
@@ -435,7 +551,7 @@
       if (url) { maskIcon(base, url); maskIcon(lit, url); }
       lit.style.background = it.color || '#f5f5f7';
       const lab = el('div', 'tri-label', root, it.label || '');
-      Object.assign(lab.style, { left: `${x + size / 2}px`, top: `${y0 + size + 40}px` });
+      Object.assign(lab.style, { left: `${x + size / 2}px`, top: `${y0 + size + Math.round(H * 0.036)}px` });
       return { t, lit, lab, x, color: it.color || '#f5f5f7' };
     });
     return (lt) => {
@@ -994,29 +1110,46 @@
   }
 
   function motionBars(root, s) {
-    flat(root, s.data.tone);
+    const isEditorial = film.theme?.surfaceStyle === 'editorial';
+    const isDark = s.data.tone ? s.data.tone === 'dark' : film.theme?.mode === 'dark';
+    flat(root, isEditorial ? 'brand-ed' : (isDark ? 'bento-dark' : 'bento'));
+    if (isDark && !isEditorial) root.classList.add('bars-dark');
+    if (isEditorial) {
+      root.classList.add('bars-editorial');
+      const bar = el('div', 'editorial-accent-bar', root);
+      el('span', 'ea-1', bar);
+      el('span', 'ea-2', bar);
+      el('span', 'ea-3', bar);
+    }
     const box = el('div', 'bars', root);
+    if (s.data.subtitle) el('div', 'bars-kicker', box, s.data.subtitle);
     el('div', 'bars-title', box, s.data.title || '');
+    const themeColors = [
+      film.theme?.accentA || film.theme?.accent || '#3a7bfd',
+      film.theme?.accentB || '#a45cf6',
+      film.theme?.accentC || '#10b981',
+      film.theme?.accentD || '#f59e0b',
+    ];
     const items = s.data.items || [];
     const max = Math.max(...items.map((i) => i.value || 0), 1);
     const rows = items.map((it, i) => {
       const row = el('div', 'bars-row', box);
       const head = el('div', 'bars-head', row);
-      const name = el('span', 'bars-name', head, it.label);
+      el('span', 'bars-name', head, it.label || '');
       if (it.sub) el('span', 'bars-sub', head, it.sub);
       const val = el('span', 'bars-value', head, it.display ?? String(it.value ?? ''));
       const track = el('div', 'bars-track', row);
       const fill = el('div', `bars-fill${i === 0 ? ' lead' : ''}`, track);
-      return { fill, val, frac: (it.value || 0) / max, at: 0.5 + i * 0.28 };
+      fill.style.background = it.color || themeColors[i % themeColors.length];
+      return { fill, val, frac: (it.value || 0) / max, at: 0.35 + i * 0.28 };
     });
     const build = (s.data.mode || 'build') === 'build';
     return (lt) => {
       for (const r of rows) {
-        const p = build ? kease(clamp((lt - r.at) / 0.9, 0, 1)) : 1;
+        const p = build ? kease(clamp((lt - r.at) / 0.85, 0, 1)) : 1;
         r.fill.style.width = `${r.frac * 100 * p}%`;
-        r.val.style.opacity = String(build ? clamp((lt - r.at - 0.75) / 0.25, 0, 1) : 1);
+        r.val.style.opacity = String(build ? clamp((lt - r.at - 0.6) / 0.25, 0, 1) : 1);
       }
-      box.style.transform = `translateY(-50%) scale(${build ? 1 : 1 + 0.02 * kease(clamp(lt / 6, 0, 1))})`;
     };
   }
 
@@ -1234,6 +1367,7 @@
       if (s.data.template === 'pick') return motionPick(root, s);
       if (s.data.template === 'bento') return motionBento(root, s);
       if (s.data.template === 'triptych') return motionTriptych(root, s);
+      if (s.data.template === 'diagram') return motionDiagram(root, s);
       if (s.data.tone) flat(root, s.data.tone); else backdrop(root, 'paper');
       const W = film.canvas.width, H = film.canvas.height;
       const items = s.data.items || [];

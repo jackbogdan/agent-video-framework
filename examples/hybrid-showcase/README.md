@@ -2,8 +2,8 @@
 
 A **middle tier** between a plain screen walkthrough and a full Apple-style keynote:
 
-- **Real recorded clips of your app in use** (`screen` shots with automatic camera framing + drawn cursor driven by walkthrough telemetry, plus `lift` close-ups cropped straight from the recordings)
-- **Polished interstitials that explain how things work** (`title` section cards, `words` kinetic phrases, `stat` callouts, `motion` bento summary, automatic `recap` hero strip, and `endcard`)
+- **Real recorded clips of your app in use** (`screen` shots with automatic camera framing, post-navigation wide context beats, and synced cursor, plus `lift` close-ups cropped straight from the recordings)
+- **Apple-keynote explanatory interstitials that make concepts grokkable** (`motion` `diagram` for step-by-step architecture/pipelines, `bars` for comparisons/tiers, `triptych` for 3 modes/pillars, `stat` callouts, `title` section cards, `words` kinetic phrases, on-brand `bento` summary, automatic `recap` hero strip, and `endcard`) — vary how each chapter communicates ideas instead of showing wall-to-wall screen recordings!
 - **Zero generated images, zero generated video, zero virtual sets, and zero paid video APIs** — 100% deterministic HTML/CSS + real Playwright recordings!
 
 ## Run it end-to-end

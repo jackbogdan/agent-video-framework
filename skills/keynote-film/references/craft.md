@@ -34,7 +34,8 @@ claim, explains a spatial relationship, or points attention at one thing.
 | "Open it" | The real component performs (recording), the camera follows it as it grows | Pill → panel |
 | "Choose a level" | The product's own glyphs, large; a focus ring moves on each name | Permission modes |
 | "So many" | The number settles once; logos/names fill around it, most recognizable nearest; past the frame edges | 300+ plugins |
-| "Here's the data" | Bars build once, or the chart is final and the camera moves; never both | Plugins by category |
+| "How it works" | Connected concept flow (`diagram`): 3–4 crisp step cards with animated arrows breaking down a pipeline or protocol before showing the live UI | 3-stage verification / atomic cutover |
+| "Here's the data" | Bars build once and lock (`bars`), brand-colored with clear labels/values | Tiered model floors / speedups |
 | "And so much more" | On-brand animated bento: match product polarity (`tone: dark\|light`), mixed sizes, a distinct animated visualization (`hero`, `gauge`, `pulse`, `nodes`, `bars`, `flow`, `chips`, `diff`, `search`, `ui`) and brand color per tile — never bare text-only boxes | Feature & architecture summary |
 
 Rules: one motion idea per section. Text never re-animates or scales continuously; a drift
