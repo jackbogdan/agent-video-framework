@@ -96,13 +96,19 @@ Fix any missing targets, ambiguous controls, or failed `postAssert` / `checkpoin
 # Silent feature clip (fast default)
 avf record script.json out/
 
-# Narrated walkthrough with burned subtitles + VTT/SRT sidecars
-avf record script.json out/ --narrate --subtitles
+# Narrated walkthrough — burns baseline dark-background / white-text subtitles by default (+ VTT/SRT)
+avf record script.json out/ --narrate
 
-# Word-level highlighted karaoke captions
+# Customize subtitle preset or colors (dark | light | brand | bold | minimal)
+avf record script.json out/ --narrate --subtitle-theme brand
+avf record script.json out/ --narrate --subtitle-bg "#111827" --subtitle-bg-opacity 0.85 --subtitle-color "#FFFFFF"
+
+# Word-level highlighted karaoke captions, or opt out of burned subtitles
 avf record script.json out/ --narrate --karaoke
+avf record script.json out/ --narrate --no-subtitles
 ```
 Narration is opt-in (`--narrate`) and requires `ELEVENLABS_API_KEY` on cache misses (cached lines replay offline).
+When `--narrate` is enabled, burned subtitles default to **on** using the baseline **dark background box / white text** treatment (`BorderStyle=3`, `#000000` @ 78% opacity, `#FFFFFF` bold text) so captions stay legible over both light and dark UIs. Users can override the preset or individual tokens in `script.json` (`"subtitles": { ... }`), CLI flags, or `subtitleTheme` in `avf_record_walkthrough`.
 
 Inspect outputs (`out/checkpoints/*.png`, final `.mp4` duration, and first/middle/last frames via ffmpeg) to confirm:
 - Opening state is hydrated and clean.

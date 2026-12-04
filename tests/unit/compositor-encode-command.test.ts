@@ -2,11 +2,15 @@ import { describe, it, expect } from 'vitest';
 import {
   alignmentToWords,
   buildAss,
+  buildAssHeader,
   buildCues,
   buildFfmpegArgs,
   buildSrt,
   buildVtt,
+  DEFAULT_SUBTITLE_THEME,
   encoderArgs,
+  hexToAssColor,
+  resolveSubtitleTheme,
 } from '../../src/compositor.js';
 import { buildTimeline } from '../../src/timeline.js';
 import type { NarrationManifest, NarrationClip } from '../../src/tts.js';
@@ -73,6 +77,28 @@ describe('buildFfmpegArgs — single invocation', () => {
     expect(filter).toContain('asplit=2');
     const audioMaps = plan.args.filter((a, i) => plan.args[i - 1] === '-map' && a.startsWith('[a'));
     expect(audioMaps).toEqual(['[ao0]', '[ao1]']);
+  });
+
+  it('chains PNG caption overlays with exact input indices before audio inputs', () => {
+    const plan = buildFfmpegArgs(
+      '/raw.webm', '/clips', timeline, makeManifest(), '/out/demo', 'libx264',
+      { subtitles: true }, {},
+      {
+        subtitles: [
+          { file: '/tmp/c0.png', start: 0, end: 2.5 },
+          { file: '/tmp/c1.png', start: 3.0, end: 5.0 },
+        ],
+        marginBottom: 64,
+      },
+    );
+    const filter = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(filter).toContain("[vs][1:v]overlay=x=(W-w)/2:y=H-h-64:repeatlast=1:enable='between(t,0.000,2.500)'[vsub_o0]");
+    expect(filter).toContain("[vsub_o0][2:v]overlay=x=(W-w)/2:y=H-h-64:repeatlast=1:enable='between(t,3.000,5.000)'[vsub]");
+    // Audio inputs shift cleanly after the 2 overlay PNGs (indices 3, 4, silence at 5)
+    expect(filter).toContain('[3:a]adelay=0|0');
+    expect(filter).toContain('[4:a]adelay=4000|4000');
+    expect(filter).toContain('[5:a]aformat=');
+    expect(plan.outputs).toEqual(['/out/demo.mp4', '/out/demo-subtitles.mp4']);
   });
 
   it('ignores a subtitles request when no ASS sidecar exists — no dangling split output', () => {
@@ -168,6 +194,42 @@ describe('captions', () => {
 
     const plain = buildAss(cues, 'subtitles');
     expect(plain).not.toContain('\\k');
+    // Baseline dark background box (BorderStyle=3) with pure white text (&H00FFFFFF)
+    expect(plain).toContain('&H00FFFFFF');
+    expect(plain).toContain('&H38000000');
+    expect(plain).toMatch(/Style: Demo,Helvetica Neue,46,&H00FFFFFF,[^,]+,&H38000000,&H38000000,-1,0,0,0,100,100,0,0,3,14,0,2,80,80,64,1/);
+  });
+
+  it('converts hex colors + opacity to ASS &HAABBGGRR format', () => {
+    expect(hexToAssColor('#FFFFFF', 1)).toBe('&H00FFFFFF');
+    expect(hexToAssColor('#000000', 0.78)).toBe('&H38000000');
+    expect(hexToAssColor('#7C3AED', 1)).toBe('&H00ED3A7C');
+  });
+
+  it('supports subtitle theme presets and custom overrides on top of the dark baseline', () => {
+    expect(resolveSubtitleTheme()).toEqual(DEFAULT_SUBTITLE_THEME);
+    expect(DEFAULT_SUBTITLE_THEME.style).toBe('box');
+    expect(DEFAULT_SUBTITLE_THEME.textColor).toBe('#FFFFFF');
+    expect(DEFAULT_SUBTITLE_THEME.backgroundColor).toBe('#000000');
+
+    const light = buildAssHeader('light');
+    expect(light).toContain('&H00141111');
+    expect(light).toContain('&H19FFFFFF');
+
+    const custom = buildAssHeader({
+      preset: 'dark',
+      backgroundColor: '#111827',
+      backgroundOpacity: 0.9,
+      fontFamily: 'Inter',
+      fontSize: 50,
+      padding: 18,
+    });
+    expect(custom).toContain('Style: Demo,Inter,50,&H00FFFFFF,');
+    expect(custom).toContain('&H19271811');
+    expect(custom).toContain(',3,18,0,2,');
+
+    const minimal = buildAssHeader('minimal');
+    expect(minimal).toContain(',1,2,1,2,');
   });
 
   it('falls back to whole-clip cues without alignment', () => {

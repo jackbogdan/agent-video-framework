@@ -11,6 +11,24 @@ export interface NarrationConfig {
   segmentGap?: number;
 }
 
+export type SubtitlePreset = 'dark' | 'light' | 'brand' | 'bold' | 'minimal';
+
+export interface SubtitleThemeConfig {
+  preset?: SubtitlePreset;
+  style?: 'box' | 'outline';
+  fontFamily?: string;
+  fontSize?: number;
+  bold?: boolean;
+  textColor?: string;
+  highlightColor?: string;
+  backgroundColor?: string;
+  backgroundOpacity?: number;
+  padding?: number;
+  borderRadius?: number;
+  marginBottom?: number;
+  marginHorizontal?: number;
+}
+
 export interface SemanticTarget {
   selector?: string;
   surface?: string;
@@ -77,6 +95,7 @@ export interface DemoScript {
   windowHeight?: number;
   target?: TargetConfig;
   narration?: NarrationConfig;
+  subtitles?: SubtitlePreset | SubtitleThemeConfig;
   setupActions?: Action[];
   segments?: Segment[];
 }

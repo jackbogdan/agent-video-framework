@@ -50,6 +50,7 @@ When a user asks you to adopt `agent-video-framework` in another repository, fol
 3. **Never ship unverified media.** Walkthrough videos must pass checkpoint gates (`exit 0`); keynote films must pass `validate-film.py` (`OVERALL PASS`); inspect rendered frames visually before reporting completion.
 4. **Prefer semantic targets over CSS selectors.** Target `{ "role": "button", "name": "Save" }` or `"Save"` so recordings survive layout refactors. Ambiguity is a hard failure by design.
 5. **No long `wait` padding for narration.** Walkthrough recording captures interactions only; the compositor synthesizes frame holds to match measured TTS clip durations.
+6. **Use the framework subtitle theme baseline.** Narrated walkthroughs burn subtitles by default using the dark-background / white-text box treatment (`preset: "dark"`, `BorderStyle=3`). Do not strip or replace it with unbacked text unless the user explicitly asks for another preset (`light`, `brand`, `bold`, `minimal`) or custom colors via `"subtitles"` / `--subtitle-theme` / `subtitleTheme`.
 
 ## Repository layout
 

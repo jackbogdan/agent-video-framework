@@ -24,6 +24,19 @@ A walkthrough script is a declarative JSON file consumed by `avf validate`, `avf
     "segmentGap": 0.8
   },
 
+  // Optional subtitle theme (defaults to dark translucent box with white text when narrate is enabled).
+  // Accepts a preset name ("dark" | "light" | "brand" | "bold" | "minimal") or an override object.
+  "subtitles": {
+    "preset": "dark",
+    "backgroundColor": "#000000",
+    "backgroundOpacity": 0.78,
+    "textColor": "#FFFFFF",
+    "fontFamily": "Helvetica Neue",
+    "fontSize": 46,
+    "padding": 14,
+    "marginBottom": 64
+  },
+
   "setupActions": [ /* off-camera setup; skipped when target.seeded is true */ ],
 
   "segments": [

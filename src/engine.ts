@@ -2,15 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { webDriver } from './drivers/web.js';
 import type { DemoDriver, RecordingResult, CheckpointReport } from './driver.js';
-import { normalizeScript, validateScript, type DemoScript, type NormalizedScript, type ValidationIssue } from './schema.js';
+import { normalizeScript, validateScript, type DemoScript, type NormalizedScript, type SubtitlePreset, type SubtitleThemeConfig, type ValidationIssue } from './schema.js';
 import { buildTimeline, type Timeline } from './timeline.js';
-import { composite, type CompositeResult } from './compositor.js';
+import { composite, resolveSubtitleTheme, type CompositeResult } from './compositor.js';
 import { generateNarration, type GenerateNarrationOptions, type NarrationManifest } from './tts.js';
 
 export interface RunOptions {
   narrate?: boolean;
   subtitles?: boolean;
   karaoke?: boolean;
+  subtitleTheme?: SubtitlePreset | SubtitleThemeConfig;
   gate?: boolean;
   useRecordingCache?: boolean;
   cacheDir?: string;
@@ -144,13 +145,20 @@ export async function runWalkthrough(
   const tC = Date.now();
   const timeline = buildTimeline(recording.boundaries, manifest);
   const outputBase = path.join(outputDir, 'demo');
+  const scriptTheme = script.subtitles ? resolveSubtitleTheme(script.subtitles) : undefined;
+  const subtitleTheme = opts.subtitleTheme
+    ? (typeof opts.subtitleTheme === 'string'
+        ? resolveSubtitleTheme(opts.subtitleTheme)
+        : resolveSubtitleTheme({ ...(scriptTheme || {}), ...opts.subtitleTheme }))
+    : scriptTheme;
+  const wantSubtitles = opts.subtitles ?? wantNarration;
   const compositeResult: CompositeResult = await composite(
     recording.rawVideo,
     manifest ? clipsDir : null,
     timeline,
     manifest,
     outputBase,
-    { subtitles: opts.subtitles, karaoke: opts.karaoke, forceSoftware: opts.forceSoftware, log },
+    { subtitles: wantSubtitles, karaoke: opts.karaoke, subtitleTheme, forceSoftware: opts.forceSoftware, log },
   );
   const compositeMs = Date.now() - tC;
   log(`  Composite: ${compositeResult.outputs.length} output(s) via ${compositeResult.encoder} in ${(compositeMs / 1000).toFixed(1)}s`);

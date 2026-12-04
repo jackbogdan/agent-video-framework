@@ -52,7 +52,7 @@ Usage:
   avf validate <script.json>
   avf exec <script.json> [outputDir] [--url <baseUrl>]
   avf tts <script.json> <clipsDir> [--cache-dir <dir>]
-  avf record <script.json> <outputDir> [--narrate] [--subtitles] [--karaoke] [--no-cache] [--no-gate] [--software] [--headed] [--cache-dir <dir>]
+  avf record <script.json> <outputDir> [--narrate] [--subtitles | --no-subtitles] [--karaoke] [--subtitle-theme dark|light|brand|bold|minimal] [--subtitle-bg <hex>] [--subtitle-bg-opacity <0-1>] [--subtitle-color <hex>] [--subtitle-font <name>] [--subtitle-size <px>] [--no-cache] [--no-gate] [--software] [--headed] [--cache-dir <dir>]
   avf screenshot <url> <out.png> [--target <name-or-json>] [--selector <css>] [--wait-for <css>] [--padding <ratio>] [--min-width <px>] [--min-height <px>] [--max-width-ratio <r>] [--full-page]
   avf surfaces --map <surface-map.json> --url <baseUrl> [--region <id>]... [--ready <selector>] [--query k=v]... [--json] [--out <report.json>]
   avf keynote <film.json> --lint
@@ -74,16 +74,39 @@ async function main() {
 
   switch (command) {
     case 'record': {
-      const flags = parseArgs(rest, new Set(['cache-dir']));
+      const flags = parseArgs(rest, new Set([
+        'cache-dir',
+        'subtitle-theme',
+        'subtitle-bg',
+        'subtitle-bg-opacity',
+        'subtitle-color',
+        'subtitle-font',
+        'subtitle-size',
+      ]));
       const [scriptPath, outputDir] = flags.positional;
       if (!scriptPath || !outputDir) {
-        console.error('Usage: avf record <script.json> <outputDir> [--narrate] [--subtitles] [--karaoke] [--no-cache] [--no-gate] [--software] [--headed]');
+        console.error('Usage: avf record <script.json> <outputDir> [--narrate] [--subtitles | --no-subtitles] [--karaoke] [--subtitle-theme dark|light|brand|bold|minimal] [--subtitle-bg #000000] [--subtitle-bg-opacity 0.78] [--subtitle-color #FFFFFF] [--no-cache] [--no-gate] [--software] [--headed]');
         process.exit(1);
       }
+      const themeOverrides: Record<string, unknown> = {};
+      if (flags.values.get('subtitle-theme')?.[0]) themeOverrides.preset = flags.values.get('subtitle-theme')![0];
+      if (flags.values.get('subtitle-bg')?.[0]) themeOverrides.backgroundColor = flags.values.get('subtitle-bg')![0];
+      if (flags.values.get('subtitle-bg-opacity')?.[0]) themeOverrides.backgroundOpacity = Number(flags.values.get('subtitle-bg-opacity')![0]);
+      if (flags.values.get('subtitle-color')?.[0]) themeOverrides.textColor = flags.values.get('subtitle-color')![0];
+      if (flags.values.get('subtitle-font')?.[0]) themeOverrides.fontFamily = flags.values.get('subtitle-font')![0];
+      if (flags.values.get('subtitle-size')?.[0]) themeOverrides.fontSize = Number(flags.values.get('subtitle-size')![0]);
+
+      const subtitlesFlag = flags.bools.has('no-subtitles')
+        ? false
+        : flags.bools.has('subtitles')
+          ? true
+          : undefined;
+
       const result = await runWalkthrough(path.resolve(scriptPath), path.resolve(outputDir), {
         narrate: flags.bools.has('narrate'),
-        subtitles: flags.bools.has('subtitles'),
+        subtitles: subtitlesFlag,
         karaoke: flags.bools.has('karaoke'),
+        subtitleTheme: Object.keys(themeOverrides).length > 0 ? (themeOverrides as any) : undefined,
         gate: !flags.bools.has('no-gate'),
         useRecordingCache: !flags.bools.has('no-cache'),
         forceSoftware: flags.bools.has('software'),

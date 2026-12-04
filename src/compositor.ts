@@ -5,13 +5,303 @@ import { promisify } from 'node:util';
 import type { Timeline } from './timeline.js';
 import { rawToComposed } from './timeline.js';
 import type { NarrationManifest, NarrationClip } from './tts.js';
-import { resolveFfmpeg } from './ffmpeg-path.js';
+import { resolveFfmpeg, resolveFfprobe } from './ffmpeg-path.js';
+
+import type { SubtitlePreset, SubtitleThemeConfig } from './schema.js';
 
 const execFileAsync = promisify(execFile);
+
+export interface ResolvedSubtitleTheme {
+  preset: SubtitlePreset;
+  style: 'box' | 'outline';
+  fontFamily: string;
+  fontSize: number;
+  bold: boolean;
+  textColor: string;
+  highlightColor: string;
+  backgroundColor: string;
+  backgroundOpacity: number;
+  padding: number;
+  borderRadius: number;
+  marginBottom: number;
+  marginHorizontal: number;
+}
+
+export const SUBTITLE_PRESETS: Record<SubtitlePreset, Omit<ResolvedSubtitleTheme, 'preset'>> = {
+  dark: {
+    style: 'box',
+    fontFamily: 'Helvetica Neue',
+    fontSize: 46,
+    bold: true,
+    textColor: '#FFFFFF',
+    highlightColor: '#C4B5FD',
+    backgroundColor: '#000000',
+    backgroundOpacity: 0.78,
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 64,
+    marginHorizontal: 80,
+  },
+  light: {
+    style: 'box',
+    fontFamily: 'Helvetica Neue',
+    fontSize: 46,
+    bold: true,
+    textColor: '#111114',
+    highlightColor: '#6D28D9',
+    backgroundColor: '#FFFFFF',
+    backgroundOpacity: 0.9,
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 64,
+    marginHorizontal: 80,
+  },
+  brand: {
+    style: 'box',
+    fontFamily: 'Helvetica Neue',
+    fontSize: 46,
+    bold: true,
+    textColor: '#FFFFFF',
+    highlightColor: '#8B5CF6',
+    backgroundColor: '#0B0B10',
+    backgroundOpacity: 0.82,
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 64,
+    marginHorizontal: 80,
+  },
+  bold: {
+    style: 'box',
+    fontFamily: 'Helvetica Neue',
+    fontSize: 52,
+    bold: true,
+    textColor: '#FFFFFF',
+    highlightColor: '#F59E0B',
+    backgroundColor: '#000000',
+    backgroundOpacity: 0.86,
+    padding: 16,
+    borderRadius: 16,
+    marginBottom: 64,
+    marginHorizontal: 80,
+  },
+  minimal: {
+    style: 'outline',
+    fontFamily: 'Helvetica Neue',
+    fontSize: 44,
+    bold: true,
+    textColor: '#FFFFFF',
+    highlightColor: '#D4D4D8',
+    backgroundColor: '#000000',
+    backgroundOpacity: 0.7,
+    padding: 2,
+    borderRadius: 0,
+    marginBottom: 56,
+    marginHorizontal: 80,
+  },
+};
+
+export const DEFAULT_SUBTITLE_THEME: ResolvedSubtitleTheme = {
+  preset: 'dark',
+  ...SUBTITLE_PRESETS.dark,
+};
+
+export function resolveSubtitleTheme(
+  input?: SubtitlePreset | SubtitleThemeConfig,
+): ResolvedSubtitleTheme {
+  if (!input) return { ...DEFAULT_SUBTITLE_THEME };
+  if (typeof input === 'string') {
+    const preset: SubtitlePreset = input in SUBTITLE_PRESETS ? (input as SubtitlePreset) : 'dark';
+    return { preset, ...SUBTITLE_PRESETS[preset] };
+  }
+  const preset: SubtitlePreset = input.preset && input.preset in SUBTITLE_PRESETS ? input.preset : 'dark';
+  const base = SUBTITLE_PRESETS[preset];
+  return {
+    preset,
+    style: input.style ?? base.style,
+    fontFamily: input.fontFamily ?? base.fontFamily,
+    fontSize: input.fontSize ?? base.fontSize,
+    bold: input.bold ?? base.bold,
+    textColor: input.textColor ?? base.textColor,
+    highlightColor: input.highlightColor ?? base.highlightColor,
+    backgroundColor: input.backgroundColor ?? base.backgroundColor,
+    backgroundOpacity: input.backgroundOpacity ?? base.backgroundOpacity,
+    padding: input.padding ?? base.padding,
+    borderRadius: input.borderRadius ?? base.borderRadius,
+    marginBottom: input.marginBottom ?? base.marginBottom,
+    marginHorizontal: input.marginHorizontal ?? base.marginHorizontal,
+  };
+}
+
+export function hexToAssColor(hex: string, opacity = 1): string {
+  const clean = hex.trim().replace(/^#/, '');
+  const full = clean.length === 3
+    ? clean.split('').map(c => c + c).join('')
+    : clean.padEnd(6, '0').slice(0, 6);
+  const r = full.slice(0, 2).toUpperCase();
+  const g = full.slice(2, 4).toUpperCase();
+  const b = full.slice(4, 6).toUpperCase();
+  const clamped = Math.max(0, Math.min(1, opacity));
+  const alpha = Math.round((1 - clamped) * 255).toString(16).padStart(2, '0').toUpperCase();
+  return `&H${alpha}${b}${g}${r}`;
+}
+
+export interface CaptionOverlayItem {
+  file: string;
+  start: number;
+  end: number;
+}
+
+export interface CaptionOverlayTracks {
+  subtitles?: CaptionOverlayItem[];
+  karaoke?: CaptionOverlayItem[];
+  marginBottom?: number;
+}
+
+export function hexToRgba(hex: string, opacity = 1): string {
+  const clean = hex.trim().replace(/^#/, '');
+  const full = clean.length === 3
+    ? clean.split('').map(c => c + c).join('')
+    : clean.padEnd(6, '0').slice(0, 6);
+  const r = parseInt(full.slice(0, 2), 16) || 0;
+  const g = parseInt(full.slice(2, 4), 16) || 0;
+  const b = parseInt(full.slice(4, 6), 16) || 0;
+  const a = Math.max(0, Math.min(1, opacity));
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+let cachedHasAss: boolean | null = null;
+
+export async function hasAssFilter(): Promise<boolean> {
+  if (cachedHasAss !== null) return cachedHasAss;
+  try {
+    const { stdout } = await execFileAsync(await resolveFfmpeg(), ['-hide_banner', '-filters']);
+    cachedHasAss = /\bass\s+V->V\b/.test(stdout);
+  } catch {
+    cachedHasAss = false;
+  }
+  return cachedHasAss;
+}
+
+export async function probeVideoSize(videoPath: string): Promise<{ width: number; height: number }> {
+  try {
+    const { stdout } = await execFileAsync(await resolveFfprobe(), [
+      '-v', 'error',
+      '-select_streams', 'v:0',
+      '-show_entries', 'stream=width,height',
+      '-of', 'csv=s=x:p=0',
+      videoPath,
+    ]);
+    const [w, h] = stdout.trim().split('x').map(Number);
+    if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+      return { width: w, height: h };
+    }
+  } catch {}
+  return { width: 1920, height: 1080 };
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export async function renderCaptionOverlays(
+  cues: CaptionCue[],
+  mode: 'subtitles' | 'karaoke',
+  outDir: string,
+  videoSize: { width: number; height: number },
+  themeInput?: SubtitlePreset | SubtitleThemeConfig,
+): Promise<{ items: CaptionOverlayItem[]; marginBottom: number }> {
+  const theme = resolveSubtitleTheme(themeInput);
+  const scale = Math.max(0.5, videoSize.height / 1080);
+  const fontSize = Math.round(theme.fontSize * scale);
+  const padV = Math.round(theme.padding * scale);
+  const padH = Math.round(theme.padding * 1.65 * scale);
+  const radius = Math.round(theme.borderRadius * scale);
+  const marginH = Math.round(theme.marginHorizontal * scale);
+  const marginBottom = Math.round(theme.marginBottom * scale);
+  const maxWidth = Math.max(320, videoSize.width - marginH * 2);
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ headless: true });
+
+  const rim = theme.backgroundColor.toLowerCase() === '#ffffff' || theme.backgroundColor.toLowerCase() === '#fff'
+    ? '1px solid rgba(0, 0, 0, 0.08)'
+    : '1px solid rgba(255, 255, 255, 0.12)';
+  const bgCss = theme.style === 'box'
+    ? `background: ${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)}; border-radius: ${radius}px; padding: ${padV}px ${padH}px; border: ${rim}; box-shadow: 0 ${Math.round(8 * scale)}px ${Math.round(24 * scale)}px rgba(0, 0, 0, 0.24);`
+    : `background: transparent; padding: ${Math.round(6 * scale)}px ${Math.round(12 * scale)}px; text-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.95);`;
+
+  const items: CaptionOverlayItem[] = [];
+  const shadowPad = Math.round(20 * scale);
+  try {
+    const page = await browser.newPage({
+      viewport: { width: videoSize.width, height: Math.max(280, Math.round(videoSize.height * 0.45)) },
+      deviceScaleFactor: 1,
+    });
+    await page.setContent(`<!doctype html><html><head><style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { background: transparent; width: 100%; height: 100%; overflow: hidden; }
+      body { display: flex; align-items: center; justify-content: center; }
+      #wrap { display: inline-block; padding: ${shadowPad}px; background: transparent; }
+      #card {
+        display: inline-block;
+        max-width: ${maxWidth}px;
+        text-align: center;
+        font-family: ${JSON.stringify(theme.fontFamily)}, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Inter, Arial, sans-serif;
+        font-size: ${fontSize}px;
+        font-weight: ${theme.bold ? 600 : 500};
+        line-height: 1.28;
+        letter-spacing: -0.01em;
+        color: ${theme.textColor};
+        ${bgCss}
+      }
+      .w { display: inline-block; padding: ${Math.round(2 * scale)}px ${Math.round(6 * scale)}px; border-radius: ${Math.round(8 * scale)}px; margin: 0 ${Math.round(1 * scale)}px; }
+      .w.past { opacity: 0.62; }
+      .w.future { opacity: 0.88; }
+      .w.active { opacity: 1; background: ${hexToRgba(theme.highlightColor, 0.92)}; color: #FFFFFF; }
+    </style></head><body><div id="wrap"><div id="card"></div></div></body></html>`);
+
+    const wrap = page.locator('#wrap');
+    let idx = 0;
+
+    for (const cue of cues) {
+      if (mode === 'karaoke' && cue.words.length > 0) {
+        for (let wi = 0; wi < cue.words.length; wi++) {
+          const w = cue.words[wi];
+          const start = w.start;
+          const end = wi + 1 < cue.words.length ? Math.max(w.end, cue.words[wi + 1].start) : cue.end;
+          if (end <= start) continue;
+          const html = cue.words
+            .map((word, j) => `<span class="w ${j < wi ? 'past' : j === wi ? 'active' : 'future'}">${escapeHtml(word.word)}</span>`)
+            .join(' ');
+          await page.evaluate((h: string) => { document.getElementById('card')!.innerHTML = h; }, html);
+          const file = path.join(outDir, `k_${String(idx++).padStart(4, '0')}.png`);
+          await wrap.screenshot({ path: file, omitBackground: true });
+          items.push({ file, start, end });
+        }
+      } else {
+        if (cue.end <= cue.start) continue;
+        await page.evaluate((t: string) => { document.getElementById('card')!.textContent = t; }, cue.text);
+        const file = path.join(outDir, `s_${String(idx++).padStart(4, '0')}.png`);
+        await wrap.screenshot({ path: file, omitBackground: true });
+        items.push({ file, start: cue.start, end: cue.end });
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+
+  return { items, marginBottom: Math.max(0, marginBottom - shadowPad) };
+}
 
 export interface CompositeOptions {
   subtitles?: boolean;
   karaoke?: boolean;
+  subtitleTheme?: SubtitlePreset | SubtitleThemeConfig;
   forceSoftware?: boolean;
   bitrate?: string;
   crf?: number;
@@ -74,8 +364,10 @@ export function buildFfmpegArgs(
   encoder: string,
   opts: CompositeOptions = {},
   assPaths: { subtitles?: string; karaoke?: string } = {},
+  overlayTracks: CaptionOverlayTracks = {},
 ): FfmpegPlan {
   const inputs: string[] = ['-i', rawVideo];
+  let nextInputIndex = 1;
   const filters: string[] = [];
 
   const segLabels: string[] = [];
@@ -94,13 +386,36 @@ export function buildFfmpegArgs(
     segLabels.push(`[s${i}]`);
   });
 
-  const wantSubtitles = Boolean(opts.subtitles && assPaths.subtitles);
-  const wantKaraoke = Boolean(opts.karaoke && assPaths.karaoke);
+  const subOverlays = opts.subtitles ? overlayTracks.subtitles : undefined;
+  const karOverlays = opts.karaoke ? overlayTracks.karaoke : undefined;
+  const wantSubtitles = Boolean(opts.subtitles && ((subOverlays && subOverlays.length > 0) || assPaths.subtitles));
+  const wantKaraoke = Boolean(opts.karaoke && ((karOverlays && karOverlays.length > 0) || assPaths.karaoke));
   const variantCount = 1 + (wantSubtitles ? 1 : 0) + (wantKaraoke ? 1 : 0);
   const concatOut = variantCount > 1 ? '[vcat]' : '[vbase]';
   filters.push(`${segLabels.join('')}concat=n=${segLabels.length}:v=1:a=0${concatOut}`);
 
-  const videoOutLabels: { label: string; suffix: string; ass?: string }[] = [];
+  const applyOverlayChain = (
+    startLabel: string,
+    endLabel: string,
+    prefix: string,
+    items: CaptionOverlayItem[],
+    marginBottom: number,
+  ) => {
+    let cur = startLabel;
+    items.forEach((item, idx) => {
+      const inputIdx = nextInputIndex++;
+      inputs.push('-i', item.file);
+      const next = idx === items.length - 1 ? endLabel : `[${prefix}${idx}]`;
+      filters.push(
+        `${cur}[${inputIdx}:v]overlay=x=(W-w)/2:y=H-h-${marginBottom}:repeatlast=1:` +
+        `enable='between(t,${item.start.toFixed(3)},${item.end.toFixed(3)})'${next}`,
+      );
+      cur = next;
+    });
+  };
+
+  const marginBottom = overlayTracks.marginBottom ?? resolveSubtitleTheme(opts.subtitleTheme).marginBottom;
+  const videoOutLabels: { label: string; suffix: string }[] = [];
   if (variantCount > 1) {
     const splitLabels = ['[vb]'];
     if (wantSubtitles) splitLabels.push('[vs]');
@@ -108,11 +423,19 @@ export function buildFfmpegArgs(
     filters.push(`[vcat]split=${variantCount}${splitLabels.join('')}`);
     videoOutLabels.push({ label: '[vb]', suffix: '' });
     if (wantSubtitles) {
-      filters.push(`[vs]ass=${escapeFilterPath(assPaths.subtitles!)}[vsub]`);
+      if (subOverlays && subOverlays.length > 0) {
+        applyOverlayChain('[vs]', '[vsub]', 'vsub_o', subOverlays, marginBottom);
+      } else {
+        filters.push(`[vs]ass=${escapeFilterPath(assPaths.subtitles!)}[vsub]`);
+      }
       videoOutLabels.push({ label: '[vsub]', suffix: '-subtitles' });
     }
     if (wantKaraoke) {
-      filters.push(`[vk]ass=${escapeFilterPath(assPaths.karaoke!)}[vkar]`);
+      if (karOverlays && karOverlays.length > 0) {
+        applyOverlayChain('[vk]', '[vkar]', 'vkar_o', karOverlays, marginBottom);
+      } else {
+        filters.push(`[vk]ass=${escapeFilterPath(assPaths.karaoke!)}[vkar]`);
+      }
       videoOutLabels.push({ label: '[vkar]', suffix: '-karaoke' });
     }
   } else {
@@ -123,8 +446,8 @@ export function buildFfmpegArgs(
   if (manifest && clipsDir && timeline.audio.length > 0) {
     const clipLabels: string[] = [];
     timeline.audio.forEach((a, idx) => {
+      const inputIndex = nextInputIndex++;
       inputs.push('-i', path.join(clipsDir, a.file));
-      const inputIndex = 1 + idx;
       const delayMs = Math.max(0, Math.round(a.at * 1000));
       filters.push(
         `[${inputIndex}:a]adelay=${delayMs}|${delayMs},` +
@@ -132,7 +455,7 @@ export function buildFfmpegArgs(
       );
       clipLabels.push(`[a${idx}]`);
     });
-    const silenceIndex = 1 + timeline.audio.length;
+    const silenceIndex = nextInputIndex++;
     inputs.push('-f', 'lavfi', '-t', timeline.totalDuration.toFixed(2), '-i', 'anullsrc=r=48000:cl=stereo');
     filters.push(`[${silenceIndex}:a]aformat=sample_rates=48000:channel_layouts=stereo[sil]`);
     filters.push(
@@ -192,37 +515,68 @@ export async function composite(
   const started = Date.now();
 
   const assPaths: { subtitles?: string; karaoke?: string } = {};
+  const overlayTracks: CaptionOverlayTracks = {};
+  const overlayTmpDir = `${outputBase}.caption-cards`;
+
   if (manifest && (opts.subtitles || opts.karaoke)) {
     const cues = buildCues(timeline, manifest);
     if (opts.subtitles) {
       assPaths.subtitles = `${outputBase}.subtitles.ass`;
-      fs.writeFileSync(assPaths.subtitles, buildAss(cues, 'subtitles'));
+      fs.writeFileSync(assPaths.subtitles, buildAss(cues, 'subtitles', opts.subtitleTheme));
     }
     if (opts.karaoke) {
       assPaths.karaoke = `${outputBase}.karaoke.ass`;
-      fs.writeFileSync(assPaths.karaoke, buildAss(cues, 'karaoke'));
+      fs.writeFileSync(assPaths.karaoke, buildAss(cues, 'karaoke', opts.subtitleTheme));
+    }
+    if (cues.length > 0) {
+      try {
+        const videoSize = await probeVideoSize(rawVideo);
+        if (opts.subtitles) {
+          const rendered = await renderCaptionOverlays(cues, 'subtitles', path.join(overlayTmpDir, 'sub'), videoSize, opts.subtitleTheme);
+          overlayTracks.subtitles = rendered.items;
+          overlayTracks.marginBottom = rendered.marginBottom;
+        }
+        if (opts.karaoke) {
+          const rendered = await renderCaptionOverlays(cues, 'karaoke', path.join(overlayTmpDir, 'kar'), videoSize, opts.subtitleTheme);
+          overlayTracks.karaoke = rendered.items;
+          overlayTracks.marginBottom = rendered.marginBottom;
+        }
+      } catch (err) {
+        const assOk = await hasAssFilter();
+        if (!assOk) {
+          throw new Error(
+            `Caption overlay rendering failed (${err instanceof Error ? err.message : String(err)}) ` +
+            'and this ffmpeg build does not include the libass "ass" filter.',
+          );
+        }
+        log(`  Caption PNG overlay unavailable (${err instanceof Error ? err.message : String(err)}); falling back to libass`);
+      }
     }
   }
 
-  const plan = buildFfmpegArgs(rawVideo, clipsDir, timeline, manifest, outputBase, encoder, opts, assPaths);
+  const plan = buildFfmpegArgs(rawVideo, clipsDir, timeline, manifest, outputBase, encoder, opts, assPaths, overlayTracks);
   log(`  Encoder: ${encoder}; outputs: ${plan.outputs.map(o => path.basename(o)).join(', ')}`);
 
   const ffmpeg = await resolveFfmpeg();
   try {
-    await execFileAsync(ffmpeg, plan.args, { maxBuffer: 32 * 1024 * 1024 });
-  } catch (err) {
-    if (encoder === 'h264_videotoolbox') {
-      log('  VideoToolbox encode failed; retrying with libx264');
-      const swPlan = buildFfmpegArgs(rawVideo, clipsDir, timeline, manifest, outputBase, 'libx264', opts, assPaths);
-      await execFileAsync(ffmpeg, swPlan.args, { maxBuffer: 32 * 1024 * 1024 });
-      return {
-        outputs: swPlan.outputs,
-        encoder: 'libx264',
-        command: swPlan.args,
-        durationSeconds: (Date.now() - started) / 1000,
-      };
+    try {
+      await execFileAsync(ffmpeg, plan.args, { maxBuffer: 32 * 1024 * 1024 });
+    } catch (err) {
+      if (encoder === 'h264_videotoolbox') {
+        log('  VideoToolbox encode failed; retrying with libx264');
+        const swPlan = buildFfmpegArgs(rawVideo, clipsDir, timeline, manifest, outputBase, 'libx264', opts, assPaths, overlayTracks);
+        await execFileAsync(ffmpeg, swPlan.args, { maxBuffer: 32 * 1024 * 1024 });
+        return {
+          outputs: swPlan.outputs,
+          encoder: 'libx264',
+          command: swPlan.args,
+          durationSeconds: (Date.now() - started) / 1000,
+        };
+      }
+      throw err;
     }
-    throw err;
+  } finally {
+    fs.rmSync(overlayTmpDir, { recursive: true, force: true });
   }
 
   if (manifest) {
@@ -336,7 +690,17 @@ export function buildSrt(cues: CaptionCue[]): string {
   return lines.join('\n');
 }
 
-const ASS_HEADER = `[Script Info]
+export function buildAssHeader(themeInput?: SubtitlePreset | SubtitleThemeConfig): string {
+  const theme = resolveSubtitleTheme(themeInput);
+  const primary = hexToAssColor(theme.textColor, 1);
+  const secondary = hexToAssColor(theme.highlightColor, 0.85);
+  const bg = hexToAssColor(theme.backgroundColor, theme.backgroundOpacity);
+  const boldFlag = theme.bold ? -1 : 0;
+  const borderStyle = theme.style === 'box' ? 3 : 1;
+  const outline = theme.padding;
+  const shadow = theme.style === 'box' ? 0 : 1;
+
+  return `[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
 PlayResY: 1080
@@ -344,11 +708,12 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Demo,Helvetica,52,&H00FFFFFF,&H0000D7FF,&H96000000,&H96000000,-1,0,0,0,100,100,0,0,1,2,1,2,80,80,56,1
+Style: Demo,${theme.fontFamily},${theme.fontSize},${primary},${secondary},${bg},${bg},${boldFlag},0,0,0,100,100,0,0,${borderStyle},${outline},${shadow},2,${theme.marginHorizontal},${theme.marginHorizontal},${theme.marginBottom},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
+}
 
 function fmtAss(t: number): string {
   const h = Math.floor(t / 3600);
@@ -358,7 +723,11 @@ function fmtAss(t: number): string {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
 
-export function buildAss(cues: CaptionCue[], mode: 'subtitles' | 'karaoke'): string {
+export function buildAss(
+  cues: CaptionCue[],
+  mode: 'subtitles' | 'karaoke',
+  theme?: SubtitlePreset | SubtitleThemeConfig,
+): string {
   const events = cues.map(c => {
     let text: string;
     if (mode === 'karaoke' && c.words.length > 0) {
@@ -371,7 +740,7 @@ export function buildAss(cues: CaptionCue[], mode: 'subtitles' | 'karaoke'): str
     }
     return `Dialogue: 0,${fmtAss(c.start)},${fmtAss(c.end)},Demo,,0,0,0,,${text}`;
   });
-  return ASS_HEADER + events.join('\n') + '\n';
+  return buildAssHeader(theme) + events.join('\n') + '\n';
 }
 
 function escapeAss(s: string): string {
