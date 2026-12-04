@@ -1,0 +1,68 @@
+{
+  "name": "agent-video-framework",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Portable AI-agent framework for automated product walkthrough videos, framed product shots, and Apple-style keynote announcement films — CLI, MCP server, Agent Skills, and shared rendering engine.",
+  "keywords": [
+    "ai-agents",
+    "agent-skills",
+    "mcp-server",
+    "video-generation",
+    "product-demos",
+    "keynote",
+    "playwright",
+    "ffmpeg",
+    "walkthrough"
+  ],
+  "bin": {
+    "avf": "./dist/cli.js",
+    "agent-video": "./dist/cli.js",
+    "avf-mcp": "./dist/mcp-server.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./schema": "./dist/schema.js",
+    "./cache": "./dist/cache.js",
+    "./tts": "./dist/tts.js",
+    "./timeline": "./dist/timeline.js",
+    "./compositor": "./dist/compositor.js",
+    "./surfaces": "./dist/surfaces.js",
+    "./targets": "./dist/targets.js",
+    "./validate": "./dist/validate.js",
+    "./screenshot": "./dist/screenshot.js",
+    "./engine": "./dist/engine.js",
+    "./driver": "./dist/driver.js",
+    "./drivers/web": "./dist/drivers/web.js",
+    "./cli": "./dist/cli.js",
+    "./mcp": "./dist/mcp-server.js",
+    "./keynote": "./dist/keynote/render.js",
+    "./keynote/film": "./dist/keynote/film.js",
+    "./keynote/plan": "./dist/keynote/plan.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"const fs=require('node:fs'); fs.cpSync('src/keynote/stage','dist/keynote/stage',{recursive:true}); fs.chmodSync('dist/cli.js',0o755); fs.chmodSync('dist/mcp-server.js',0o755);\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "avf": "tsx src/cli.ts",
+    "mcp": "tsx src/mcp-server.ts",
+    "doctor": "tsx src/cli.ts doctor"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "playwright": "^1.59.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

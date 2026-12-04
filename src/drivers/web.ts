@@ -1,0 +1,687 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { ContentCache, hashObject } from '../cache.js';
+import {
+  ActionAbortError,
+  type ActionTimingEntry,
+  type AssertionResult,
+  type CheckpointReport,
+  type CheckpointResult,
+  type DemoDriver,
+  type PageStateEntry,
+  type PositionEntry,
+  type RecordingResult,
+  type RecordOptions,
+} from '../driver.js';
+import { actionIsOptional, recordingFingerprint, type Action, type NormalizedScript } from '../schema.js';
+import { resolveTarget, targetDescription } from '../targets.js';
+import type { SegmentBoundary } from '../timeline.js';
+
+type Page = any;
+type Locator = any;
+
+const RECORDER_VERSION = 5;
+
+interface RecordingMeta {
+  boundaries: SegmentBoundary[];
+  timings: ActionTimingEntry[];
+  positions: PositionEntry[];
+  stateLog: PageStateEntry[];
+  checkpointReport: CheckpointReport | null;
+  durationSeconds: number;
+}
+
+export function recordingCacheKey(script: NormalizedScript): string {
+  return hashObject({ v: RECORDER_VERSION, fingerprint: recordingFingerprint(script) });
+}
+
+export function buildTargetUrl(script: NormalizedScript, url: string): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set('recording', '1');
+    for (const [k, v] of Object.entries(script.target?.query || {})) {
+      u.searchParams.set(k, v);
+    }
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
+export interface SettleOptions {
+  networkIdleMs?: number;
+  domQuietMs?: number;
+  maxMs?: number;
+}
+
+export async function settle(page: Page, opts: SettleOptions = {}): Promise<void> {
+  const maxMs = opts.maxMs ?? 2500;
+  const domQuietMs = opts.domQuietMs ?? 200;
+  const started = Date.now();
+
+  try {
+    await page.waitForLoadState('networkidle', { timeout: Math.min(maxMs, opts.networkIdleMs ?? 1500) });
+  } catch {}
+
+  const remaining = Math.max(250, maxMs - (Date.now() - started));
+  try {
+    await page.evaluate(
+      ({ quiet, cap }: { quiet: number; cap: number }) => new Promise<void>(resolve => {
+        const start = performance.now();
+        let last = performance.now();
+        const obs = new MutationObserver(() => { last = performance.now(); });
+        obs.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+        const tick = () => {
+          const now = performance.now();
+          if (now - last >= quiet || now - start >= cap) {
+            obs.disconnect();
+            resolve();
+          } else {
+            requestAnimationFrame(tick);
+          }
+        };
+        requestAnimationFrame(tick);
+      }),
+      { quiet: domQuietMs, cap: remaining },
+    );
+  } catch {}
+}
+
+async function evaluateAssertions(page: Page, expected: Record<string, unknown>): Promise<AssertionResult[]> {
+  const results: AssertionResult[] = [];
+  for (const [key, val] of Object.entries(expected)) {
+    if (key === 'textContent' && typeof val === 'string') {
+      try {
+        const bodyText = await page.locator('body').first().textContent({ timeout: 3000 });
+        const pass = !!(bodyText && bodyText.includes(val));
+        results.push({ key, expected: val, pass, actual: pass ? val : (bodyText || '').substring(0, 100) });
+      } catch (e: any) {
+        results.push({ key, expected: val, pass: false, error: e.message });
+      }
+    } else if (key === 'visibleTarget') {
+      const targets = Array.isArray(val) ? val : [val];
+      for (const target of targets) {
+        try {
+          await resolveTarget(page, target, { timeoutMs: 1200 });
+          results.push({ key: `visibleTarget:${targetDescription(target)}`, expected: true, pass: true, actual: true });
+        } catch (e: any) {
+          results.push({ key: `visibleTarget:${targetDescription(target)}`, expected: true, pass: false, error: e.message });
+        }
+      }
+    } else if (key === 'textTarget' && val && typeof val === 'object') {
+      const assertion = val as { target?: unknown; contains?: unknown };
+      try {
+        const resolved = await resolveTarget(page, assertion.target, { timeoutMs: 1200 });
+        const actual = (await resolved.locator.textContent()) || '';
+        const expected = String(assertion.contains ?? '');
+        results.push({
+          key: `textTarget:${targetDescription(assertion.target)}`,
+          expected,
+          pass: actual.includes(expected),
+          actual: actual.substring(0, 100),
+        });
+      } catch (e: any) {
+        results.push({
+          key: `textTarget:${targetDescription(assertion.target)}`,
+          expected: assertion.contains,
+          pass: false,
+          error: e.message,
+        });
+      }
+    } else if (key === 'visible' || key === 'elements') {
+      const selectors = typeof val === 'string' ? val.split(',').map((s: string) => s.trim()) : [String(val)];
+      for (const sel of selectors) {
+        try {
+          const visible = await page.locator(sel).first().isVisible();
+          results.push({ key: `visible:${sel}`, expected: true, pass: visible, actual: visible });
+        } catch (e: any) {
+          results.push({ key: `visible:${sel}`, expected: true, pass: false, error: e.message });
+        }
+      }
+    } else {
+      try {
+        const text = await page.locator(key).first().textContent({ timeout: 3000 });
+        const pass = !!(text && text.includes(String(val)));
+        results.push({ key, expected: val, pass, actual: (text || '').substring(0, 100) });
+      } catch (e: any) {
+        results.push({ key, expected: val, pass: false, error: e.message });
+      }
+    }
+  }
+  return results;
+}
+
+async function runPostAssert(page: Page, action: Action, where: string, log: (l: string) => void): Promise<void> {
+  const postAssert = action.postAssert;
+  if (!postAssert || Object.keys(postAssert).length === 0) return;
+
+  const maxAttempts = (action.retries ?? 2) + 1;
+  let failures: AssertionResult[] = [];
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const results = await evaluateAssertions(page, postAssert);
+    failures = results.filter(r => !r.pass);
+    if (failures.length === 0) return;
+    if (attempt < maxAttempts) await page.waitForTimeout(300);
+  }
+
+  const detail = failures
+    .map(f => `${f.key} expected=${JSON.stringify(f.expected)} actual=${JSON.stringify(f.actual ?? f.error)}`)
+    .join('; ');
+  if (actionIsOptional(action)) {
+    log(`    POST-ASSERT (optional) failed: ${detail}`);
+    return;
+  }
+  throw new Error(`postAssert failed at ${where}: ${detail}`);
+}
+
+interface ExecContext {
+  page: Page;
+  segmentIndex: number;
+  now: () => number;
+  timings: ActionTimingEntry[];
+  positions: PositionEntry[];
+  stateLog: PageStateEntry[];
+  checkpoints: CheckpointResult[];
+  checkpointDir: string;
+  targetUrl: (url: string) => string;
+  log: (line: string) => void;
+}
+
+const INTERACTION_TYPES = new Set(['click', 'scroll', 'navigate', 'keyPress', 'type']);
+const mousePositions = new WeakMap<object, { x: number; y: number }>();
+
+export function fluidCursorEase(progress: number): number {
+  const t = Math.max(0, Math.min(1, Number(progress) || 0));
+  const response = 1 - Math.exp(-6 * t) * (1 + 6 * t);
+  const settled = 1 - Math.exp(-6) * 7;
+  return response / settled;
+}
+
+export function cursorStepCount(durationSeconds: number): number {
+  return Math.max(1, Math.ceil(Math.max(0, durationSeconds) * 60));
+}
+
+async function movePointer(page: Page, x: number, y: number, durationSeconds: number): Promise<void> {
+  const from = mousePositions.get(page) || { x: 0, y: 0 };
+  const durationMs = Math.max(0, durationSeconds * 1000);
+  const steps = cursorStepCount(durationSeconds);
+  const started = performance.now();
+  for (let index = 1; index <= steps; index++) {
+    const progress = index / steps;
+    const eased = fluidCursorEase(progress);
+    const remaining = started + durationMs * progress - performance.now();
+    if (remaining > 0) await page.waitForTimeout(remaining);
+    await page.mouse.move(
+      from.x + (x - from.x) * eased,
+      from.y + (y - from.y) * eased,
+    );
+  }
+  mousePositions.set(page, { x, y });
+}
+
+async function resolveSelector(ctx: ExecContext, action: Action, actionIndex: number): Promise<Locator | null> {
+  const target = action.target ?? null;
+  const timeoutMs = (action.timeout ?? 5) * 1000;
+  try {
+    const resolved = await resolveTarget(ctx.page, target, { timeoutMs });
+    return resolved.locator;
+  } catch (error: any) {
+    if (actionIsOptional(action)) {
+      ctx.log(`    target not found (optional, skipped): ${targetDescription(target)} — ${error.message}`);
+      return null;
+    }
+    throw new ActionAbortError(
+      `${error.message} (segment ${ctx.segmentIndex}, action ${actionIndex})`,
+      ctx.segmentIndex,
+      actionIndex,
+    );
+  }
+}
+
+async function executeAction(ctx: ExecContext, action: Action, actionIndex: number): Promise<void> {
+  const { page, log } = ctx;
+  const startTime = ctx.now();
+  const where = `segment ${ctx.segmentIndex}, action ${actionIndex} (${action.type})`;
+  const dwellMs = (action.duration ?? 0) * 1000;
+  let pointerArriveTime: number | undefined;
+  let triggerTime: number | undefined;
+
+  switch (action.type) {
+    case 'navigate': {
+      const url = ctx.targetUrl(action.url || '');
+      log(`  [${ctx.segmentIndex}.${actionIndex}] navigate -> ${url}`);
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await settle(page);
+      await runPostAssert(page, action, where, log);
+      break;
+    }
+    case 'click': {
+      const loc = await resolveSelector(ctx, action, actionIndex);
+      if (!loc) break;
+      let point: { x: number; y: number } | null = null;
+      try {
+        await loc.scrollIntoViewIfNeeded({ timeout: 3000 });
+        const box = await loc.boundingBox();
+        if (box) {
+          point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+          ctx.positions.push({ actionIndex, ...point });
+        }
+      } catch {}
+      log(`  [${ctx.segmentIndex}.${actionIndex}] click -> ${targetDescription(action.target)}`);
+      let directClick = false;
+      if (point) {
+        try {
+          await movePointer(page, point.x, point.y, action.cursorDuration ?? 0.45);
+          pointerArriveTime = ctx.now();
+          const attentionMs = Math.max(0, action.attentionDuration ?? 0) * 1000;
+          if (attentionMs > 0) await page.waitForTimeout(attentionMs);
+          await page.mouse.down();
+          triggerTime = ctx.now();
+          await page.mouse.up();
+          directClick = true;
+        } catch {}
+      }
+      if (!directClick) {
+        triggerTime = ctx.now();
+        await loc.click();
+      }
+      await settle(page);
+      await runPostAssert(page, action, where, log);
+      break;
+    }
+    case 'scroll': {
+      if (action.target) {
+        log(`  [${ctx.segmentIndex}.${actionIndex}] scroll -> ${targetDescription(action.target)}`);
+        try {
+          const loc = await resolveSelector(ctx, action, actionIndex);
+          if (loc) await loc.scrollIntoViewIfNeeded({ timeout: 5000 });
+        } catch (error: any) {
+          if (!actionIsOptional(action)) {
+            throw new ActionAbortError(`scroll target not found: ${error.message}`, ctx.segmentIndex, actionIndex);
+          }
+          log(`    scroll target not found (optional): ${targetDescription(action.target)}`);
+        }
+      } else {
+        await page.mouse.wheel(0, action.deltaY ?? 300);
+      }
+      await settle(page, { maxMs: 1000 });
+      await runPostAssert(page, action, where, log);
+      break;
+    }
+    case 'type': {
+      const text = action.text || '';
+      log(`  [${ctx.segmentIndex}.${actionIndex}] type -> "${text.substring(0, 30)}"`);
+      if (action.target) {
+        const loc = await resolveSelector(ctx, action, actionIndex);
+        if (!loc) break;
+        const editable = await loc.evaluate((node: HTMLElement) => node.isContentEditable).catch(() => false);
+        if (editable) {
+          await loc.click();
+          await page.keyboard.type(text, { delay: 35 });
+        } else {
+          await loc.fill(text);
+        }
+      } else {
+        await page.keyboard.type(text, { delay: 35 });
+      }
+      await runPostAssert(page, action, where, log);
+      break;
+    }
+    case 'keyPress': {
+      const key = action.key || 'Enter';
+      log(`  [${ctx.segmentIndex}.${actionIndex}] keyPress -> ${key}`);
+      await page.keyboard.press(key);
+      await settle(page, { maxMs: 1500 });
+      break;
+    }
+    case 'wait': {
+      const ms = Math.min((action.duration ?? 1) * 1000, 5000);
+      log(`  [${ctx.segmentIndex}.${actionIndex}] wait ${(ms / 1000).toFixed(1)}s`);
+      await page.waitForTimeout(ms);
+      break;
+    }
+    case 'waitForSelector': {
+      const timeoutMs = (action.timeout ?? 5) * 1000;
+      log(`  [${ctx.segmentIndex}.${actionIndex}] waitForSelector -> ${targetDescription(action.target)}`);
+      try {
+        await resolveTarget(
+          page,
+          action.target,
+          { timeoutMs },
+        );
+      } catch (error: any) {
+        if (!actionIsOptional(action)) {
+          throw new ActionAbortError(`waitForSelector timed out: ${error.message}`, ctx.segmentIndex, actionIndex);
+        }
+        log(`    waitForSelector timed out (optional): ${targetDescription(action.target)}`);
+      }
+      break;
+    }
+    case 'verify': {
+      if (action.expected) {
+        const r = await evaluateAssertions(ctx.page, normalizeVerifyExpected(action));
+        const failures = r.filter(x => !x.pass);
+        if (failures.length > 0 && !actionIsOptional(action)) {
+          throw new ActionAbortError(
+            `verify failed: ${failures.map(f => f.key).join(', ')}`,
+            ctx.segmentIndex,
+            actionIndex,
+          );
+        }
+      }
+      break;
+    }
+    case 'checkpoint': {
+      const name = action.name || `checkpoint-${ctx.segmentIndex}-${actionIndex}`;
+      fs.mkdirSync(ctx.checkpointDir, { recursive: true });
+      const ssPath = path.join(ctx.checkpointDir, `${name}.png`);
+      await page.screenshot({ path: ssPath });
+      const statePath = path.join(ctx.checkpointDir, `${name}.json`);
+      fs.writeFileSync(statePath, JSON.stringify({ url: page.url(), title: await page.title().catch(() => '') }, null, 2));
+
+      let assertions: AssertionResult[] = [];
+      let status: 'pass' | 'fail' = 'pass';
+      if (action.expected) {
+        assertions = await evaluateAssertions(page, action.expected);
+        if (assertions.some(a => !a.pass)) status = 'fail';
+      }
+      ctx.checkpoints.push({ name, status, screenshot: ssPath, state: statePath, assertions });
+      log(`  [${ctx.segmentIndex}.${actionIndex}] checkpoint "${name}" -> ${status}`);
+      if (status === 'fail' && !actionIsOptional(action)) {
+        throw new ActionAbortError(`checkpoint "${name}" failed`, ctx.segmentIndex, actionIndex);
+      }
+      break;
+    }
+  }
+
+  if (dwellMs > 0) await page.waitForTimeout(dwellMs);
+
+  const endTime = ctx.now();
+  ctx.timings.push({
+    actionIndex,
+    segmentIndex: ctx.segmentIndex,
+    actionType: action.type,
+    startTime: round3(startTime),
+    endTime: round3(endTime),
+    ...(pointerArriveTime == null ? {} : { pointerArriveTime: round3(pointerArriveTime) }),
+    ...(triggerTime == null ? {} : { triggerTime: round3(triggerTime) }),
+  });
+
+  if (INTERACTION_TYPES.has(action.type)) {
+    ctx.stateLog.push({
+      actionIndex,
+      actionType: action.type,
+      timestamp: round3(ctx.now()),
+      url: page.url(),
+      title: await page.title().catch(() => ''),
+    });
+  }
+}
+
+function normalizeVerifyExpected(action: Action): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(action.expected || {})) {
+    if (k === 'visible') {
+      if (action.target) out.visibleTarget = action.target;
+    }
+    else if (k === 'textContent') {
+      if (action.target) out.textTarget = { target: action.target, contains: v };
+    }
+    else out[k] = v;
+  }
+  return out;
+}
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000;
+}
+
+export async function recordWeb(script: NormalizedScript, opts: RecordOptions): Promise<RecordingResult> {
+  const log = opts.log || (() => {});
+  const outDir = opts.outDir;
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const rawVideo = path.join(outDir, 'demo.raw.webm');
+  const cache = new ContentCache('recordings', { dir: opts.cacheDir });
+  const key = recordingCacheKey(script);
+
+  if (opts.useCache !== false && cache.has(key, '.webm')) {
+    const meta = cache.readJson<RecordingMeta>(key);
+    if (meta && cache.copyTo(key, rawVideo, '.webm')) {
+      log(`  Recording cache hit (${key.slice(0, 12)}) — skipping browser entirely`);
+      writeRecordingArtifacts(outDir, meta);
+      return { rawVideo, ...meta, cached: true };
+    }
+  }
+
+  let chromium: any;
+  try {
+    ({ chromium } = await import('playwright'));
+  } catch {
+    throw new Error('playwright is not installed. Run: npm i -D playwright && npx playwright install chromium');
+  }
+
+  const width = script.windowWidth;
+  const height = script.windowHeight;
+  const browser = await chromium.launch({ headless: opts.headless !== false });
+  const started = Date.now();
+
+  const timings: ActionTimingEntry[] = [];
+  const positions: PositionEntry[] = [];
+  const stateLog: PageStateEntry[] = [];
+  const checkpoints: CheckpointResult[] = [];
+  const boundaries: SegmentBoundary[] = [];
+  const checkpointDir = path.join(outDir, 'checkpoints');
+  const targetUrl = (url: string) => buildTargetUrl(script, url);
+
+  try {
+    let entryUrl = script.url ? targetUrl(script.url) : null;
+    if (script.setupActions.length > 0 && !script.target?.seeded) {
+      log(`  Running ${script.setupActions.length} setup actions (off-camera)`);
+      const setupCtx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+      const setupPage = await setupCtx.newPage();
+      const ctx: ExecContext = {
+        page: setupPage, segmentIndex: -1, now: () => 0,
+        timings: [], positions: [], stateLog: [], checkpoints: [],
+        checkpointDir, targetUrl, log,
+      };
+      if (entryUrl && script.setupActions[0]?.type !== 'navigate') {
+        await setupPage.goto(entryUrl, { waitUntil: 'load', timeout: 30000 });
+        if (script.readySelector) {
+          await setupPage.waitForSelector(script.readySelector, { timeout: 15000 }).catch(() => {});
+        }
+        await settle(setupPage);
+      }
+      for (let i = 0; i < script.setupActions.length; i++) {
+        await executeAction(ctx, script.setupActions[i], i);
+      }
+      const u = setupPage.url();
+      if (u && u !== 'about:blank') entryUrl = targetUrl(u);
+      await setupCtx.close();
+    }
+
+    const context = await browser.newContext({
+      viewport: { width, height },
+      recordVideo: { dir: outDir, size: { width, height } },
+      deviceScaleFactor: 2,
+    });
+    const recordingStart = Date.now();
+    const now = () => (Date.now() - recordingStart) / 1000;
+    const page = await context.newPage();
+
+    if (entryUrl) {
+      log(`  Navigating to ${entryUrl}`);
+      await page.goto(entryUrl, { waitUntil: 'load', timeout: 30000 });
+      if (script.readySelector) {
+        await page.waitForSelector(script.readySelector, { timeout: 15000 }).catch(() => {
+          log(`  WARNING: readySelector not found: ${script.readySelector}`);
+        });
+      }
+      await settle(page);
+    }
+
+    log(`  Recording ${script.segments.length} segments (interactions only)`);
+    let actionCounter = 0;
+    for (let si = 0; si < script.segments.length; si++) {
+      const segment = script.segments[si];
+      const ctx: ExecContext = {
+        page, segmentIndex: si, now,
+        timings, positions, stateLog, checkpoints,
+        checkpointDir, targetUrl, log,
+      };
+      const videoStart = now();
+      for (const action of segment.actions) {
+        await executeAction(ctx, action, actionCounter++);
+      }
+      await settle(page, { maxMs: 800 });
+      boundaries.push({ segmentIndex: si, videoStart: round3(videoStart), videoEnd: round3(now()) });
+    }
+
+    await page.waitForTimeout(400);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+
+  const produced = fs.readdirSync(outDir)
+    .filter(f => f.endsWith('.webm') && f !== path.basename(rawVideo))
+    .map(f => ({ f, mtime: fs.statSync(path.join(outDir, f)).mtimeMs }))
+    .sort((a, b) => b.mtime - a.mtime);
+  if (produced.length === 0) {
+    throw new Error('Playwright produced no video file');
+  }
+  fs.renameSync(path.join(outDir, produced[0].f), rawVideo);
+
+  const checkpointReport = buildCheckpointReport(checkpoints);
+  const meta: RecordingMeta = {
+    boundaries,
+    timings,
+    positions,
+    stateLog,
+    checkpointReport,
+    durationSeconds: (Date.now() - started) / 1000,
+  };
+  writeRecordingArtifacts(outDir, meta);
+
+  if (opts.useCache !== false) {
+    cache.putFile(key, rawVideo, '.webm');
+    cache.put(key, JSON.stringify(meta), '.json');
+  }
+
+  return { rawVideo, ...meta, cached: false };
+}
+
+function buildCheckpointReport(checkpoints: CheckpointResult[]): CheckpointReport | null {
+  if (checkpoints.length === 0) return null;
+  const passed = checkpoints.filter(c => c.status === 'pass').length;
+  return {
+    status: passed === checkpoints.length ? 'pass' : 'fail',
+    total: checkpoints.length,
+    passed,
+    failed: checkpoints.length - passed,
+    checkpoints,
+  };
+}
+
+function writeRecordingArtifacts(outDir: string, meta: RecordingMeta): void {
+  fs.writeFileSync(path.join(outDir, 'demo.segments.json'), JSON.stringify(meta.boundaries, null, 2));
+  fs.writeFileSync(path.join(outDir, 'demo.timing.json'), JSON.stringify(meta.timings, null, 2));
+  fs.writeFileSync(path.join(outDir, 'demo.positions.json'), JSON.stringify(meta.positions, null, 2));
+  fs.writeFileSync(path.join(outDir, 'demo.state-log.json'), JSON.stringify(meta.stateLog, null, 2));
+  if (meta.checkpointReport) {
+    fs.mkdirSync(path.join(outDir, 'checkpoints'), { recursive: true });
+    fs.writeFileSync(path.join(outDir, 'checkpoints', 'report.json'), JSON.stringify(meta.checkpointReport, null, 2));
+  }
+}
+
+export const webDriver: DemoDriver = {
+  name: 'web',
+  platforms: ['web'],
+  record: recordWeb,
+};
+
+export interface HeadlessActionReport {
+  index: number;
+  type: string;
+  status: 'pass' | 'fail' | 'skip';
+  duration_ms: number;
+  description?: string;
+  error?: string;
+}
+
+export interface HeadlessRunOptions {
+  checkpointDir?: string;
+  log?: (line: string) => void;
+}
+
+export async function runScriptHeadless(
+  script: NormalizedScript,
+  opts: HeadlessRunOptions = {},
+): Promise<{ actionReports: HeadlessActionReport[]; checkpoints: CheckpointResult[] }> {
+  const log = opts.log || (() => {});
+
+  let chromium: any;
+  try {
+    ({ chromium } = await import('playwright'));
+  } catch {
+    throw new Error('playwright is not installed. Run: npm i -D playwright && npx playwright install chromium');
+  }
+
+  const checkpoints: CheckpointResult[] = [];
+  const actionReports: HeadlessActionReport[] = [];
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: script.windowWidth, height: script.windowHeight },
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    const runStart = Date.now();
+    const ctxBase: Omit<ExecContext, 'segmentIndex'> = {
+      page,
+      now: () => (Date.now() - runStart) / 1000,
+      timings: [], positions: [], stateLog: [], checkpoints,
+      checkpointDir: opts.checkpointDir || path.join(process.cwd(), '.demo-engine-checkpoints'),
+      targetUrl: (url: string) => buildTargetUrl(script, url),
+      log,
+    };
+
+    if (script.url) {
+      await page.goto(buildTargetUrl(script, script.url), { waitUntil: 'domcontentloaded', timeout: 30000 });
+      if (script.readySelector) {
+        await page.waitForSelector(script.readySelector, { timeout: 15000 }).catch(() => {
+          log(`  WARNING: readySelector not found: ${script.readySelector}`);
+        });
+      }
+      await settle(page);
+    }
+
+    let index = 0;
+    const allActions = [
+      ...script.setupActions.map(a => ({ a, si: -1 })),
+      ...script.segments.flatMap((seg, si) => seg.actions.map(a => ({ a, si }))),
+    ];
+    for (const { a, si } of allActions) {
+      const started = Date.now();
+      try {
+        await executeAction({ ...ctxBase, segmentIndex: si }, a, index);
+        actionReports.push({
+          index, type: a.type, status: 'pass',
+          duration_ms: Date.now() - started, description: a.description,
+        });
+      } catch (err) {
+        actionReports.push({
+          index, type: a.type, status: 'fail',
+          duration_ms: Date.now() - started, description: a.description,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+      index++;
+    }
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+
+  return { actionReports, checkpoints };
+}

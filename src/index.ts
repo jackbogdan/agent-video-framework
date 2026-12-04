@@ -1,0 +1,15 @@
+export * from './schema.js';
+export { TargetResolutionError, normalizeTarget, targetDescription, rankTargetCandidates, discoverTargets, resolveTarget, type DiscoveredTarget, type ResolvedTarget } from './targets.js';
+export { sha256, stableStringify, hashObject, ContentCache, compileCacheKey, compilerVersion, ensureCompiled, type CacheOptions, type CompileSpec, type CompileResult } from './cache.js';
+export { clipCacheKey, elevenLabsFetcher, generateNarration, type CharacterAlignment, type NarrationClip, type NarrationManifest, type TtsRequest, type TtsResult, type TtsFetcher, type GenerateNarrationOptions } from './tts.js';
+export * from './timeline.js';
+export { detectEncoder, encoderArgs, buildFfmpegArgs, composite, alignmentToWords, buildCues, buildVtt, buildSrt, buildAss, retimeEvents, type CompositeOptions, type CompositeResult, type WordTiming, type CaptionCue } from './compositor.js';
+export * from './driver.js';
+export * from './surfaces.js';
+export { runWalkthrough, resolveDriver, type RunOptions, type RunResult, type StageTimings } from './engine.js';
+export { webDriver, recordWeb, recordingCacheKey, buildTargetUrl, settle, runScriptHeadless } from './drivers/web.js';
+export { validateScriptAgainstApp, type ActionReport, type ValidationReport, type ValidateOptions } from './validate.js';
+export { captureProductShot, computeFramedClip, validateShotMeasurements, DEFAULT_SHOT_GATES, type ProductShotOptions, type ProductShotResult, type ShotGates, type ShotSetupAction } from './screenshot.js';
+export * from './keynote/film.js';
+export { planFilm, frameAt, cameraAt, cursorAt, cursorPath, focusState, clampCamera, windowRect, type FilmPlan, type PlannedShot, type LayerState } from './keynote/plan.js';
+export { renderKeynote, type KeynoteOptions, type KeynoteResult } from './keynote/render.js';

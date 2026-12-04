@@ -1,0 +1,80 @@
+{
+  "format": "keynote",
+  "title": "Acme Studio 2.0",
+  "voice": {
+    "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+    "modelId": "eleven_v4"
+  },
+  "acts": [
+    {
+      "id": "open",
+      "kind": "open",
+      "backdrop": "night",
+      "script": "{title} Meet Acme Studio two point zero. {words} Faster builds, cleaner previews, and instant rollbacks.",
+      "shots": [
+        {
+          "id": "title",
+          "type": "title",
+          "eyebrow": "Introducing",
+          "text": "Acme Studio 2.0",
+          "tone": "gradient"
+        },
+        {
+          "id": "words",
+          "type": "words",
+          "phrases": [
+            "Faster builds",
+            "Cleaner previews",
+            "Instant rollbacks"
+          ],
+          "tone": "ink"
+        }
+      ]
+    },
+    {
+      "id": "speed",
+      "kind": "chapter",
+      "backdrop": "mist",
+      "script": "{chapter_title} Speed built in. {stat} Deployments finish in three seconds flat. {wall} Across every region, framework, and runtime you ship.",
+      "shots": [
+        {
+          "id": "chapter_title",
+          "type": "title",
+          "text": "Instant deploys",
+          "tone": "section"
+        },
+        {
+          "id": "stat",
+          "type": "stat",
+          "value": "3s",
+          "label": "Median cold deploy"
+        },
+        {
+          "id": "wall",
+          "type": "wall",
+          "items": [
+            "Zero-config edge",
+            "Live preview URLs",
+            "Instant rollback",
+            "Built-in traces"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "backdrop": "paper",
+      "script": "{endcard} Acme Studio two point zero is available today.",
+      "shots": [
+        {
+          "id": "endcard",
+          "type": "endcard",
+          "title": "Acme Studio 2.0",
+          "subtitle": "Available today",
+          "url": "acme.example.com"
+        }
+      ]
+    }
+  ]
+}

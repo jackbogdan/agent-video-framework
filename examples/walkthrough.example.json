@@ -1,0 +1,89 @@
+{
+  "platform": "web",
+  "url": "http://localhost:3000",
+  "readySelector": "main",
+  "windowWidth": 1440,
+  "windowHeight": 900,
+  "target": {
+    "query": {
+      "demo": "1"
+    },
+    "seeded": true
+  },
+  "narration": {
+    "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+    "modelId": "eleven_turbo_v2_5",
+    "segmentGap": 0.6
+  },
+  "segments": [
+    {
+      "scene": "opening",
+      "narration": "Start from the seeded dashboard where all active projects are visible at a glance.",
+      "timing": "during",
+      "actions": [
+        {
+          "type": "checkpoint",
+          "name": "dashboard-ready",
+          "expected": {
+            "visible": "main"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "arc",
+      "narration": "Click New Project to open the creation dialog and enter a title.",
+      "timing": "during",
+      "actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "New Project"
+          },
+          "attentionDuration": 0.45,
+          "postAssert": {
+            "visible": "[role=\"dialog\"]"
+          },
+          "retries": 2
+        },
+        {
+          "type": "type",
+          "target": {
+            "role": "textbox",
+            "name": "Project name"
+          },
+          "text": "Q4 Launch"
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Create"
+          },
+          "postAssert": {
+            "textContains": "Q4 Launch"
+          }
+        },
+        {
+          "type": "checkpoint",
+          "name": "project-created",
+          "expected": {
+            "textContains": "Q4 Launch"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "closing",
+      "narration": "The new project is live immediately and ready for the team.",
+      "timing": "during",
+      "actions": [
+        {
+          "type": "wait",
+          "duration": 1.2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "name": "agent-video-framework",
+  "version": "1.0.0",
+  "description": "Portable AI-agent framework for product walkthrough videos, framed product shots, and Apple-style keynote announcement films.",
+  "entryDocs": {
+    "readme": "README.md",
+    "agentGuide": "AGENTS.md",
+    "adoption": "docs/ADOPTION.md",
+    "architecture": "docs/ARCHITECTURE.md"
+  },
+  "interfaces": {
+    "cli": {
+      "bin": ["avf", "agent-video"],
+      "devCommand": "npx tsx src/cli.ts",
+      "commands": [
+        "doctor",
+        "discover",
+        "validate",
+        "exec",
+        "tts",
+        "record",
+        "screenshot",
+        "surfaces",
+        "keynote",
+        "mcp"
+      ]
+    },
+    "mcp": {
+      "bin": "avf-mcp",
+      "devCommand": "npx tsx src/mcp-server.ts",
+      "transport": "stdio",
+      "tools": [
+        "avf_doctor",
+        "avf_list_skills",
+        "avf_discover_targets",
+        "avf_validate_script",
+        "avf_validate_surfaces",
+        "avf_capture_screenshot",
+        "avf_record_walkthrough",
+        "avf_lint_keynote",
+        "avf_render_keynote"
+      ]
+    },
+    "library": {
+      "package": "agent-video-framework",
+      "entry": "src/index.ts"
+    }
+  },
+  "skills": [
+    {
+      "id": "walkthrough-video",
+      "path": "skills/walkthrough-video/SKILL.md",
+      "purpose": "Automated, narrated or silent product walkthrough videos from declarative JSON scripts with live semantic targeting, cached TTS, interaction-only capture, single-pass ffmpeg compositing, and checkpoint gates.",
+      "references": [
+        "skills/walkthrough-video/references/script-schema.md",
+        "skills/walkthrough-video/references/motion-and-sync-contract.md"
+      ],
+      "examples": ["examples/walkthrough.example.json"]
+    },
+    {
+      "id": "product-shots",
+      "path": "skills/product-shots/SKILL.md",
+      "purpose": "Marketing-grade, element-measured framed UI screenshots with proportional padding and automated quality gates.",
+      "references": [
+        "skills/product-shots/references/shot-spec-and-staging.md"
+      ],
+      "examples": ["examples/product-shots.example.json"]
+    },
+    {
+      "id": "keynote-film",
+      "path": "skills/keynote-film/SKILL.md",
+      "purpose": "Apple-style launch and release announcement films: script, generated architectural set with drone bookends and LED wall, real UI beats, motion graphics, continuous voice takes, ducked music master (-16 LUFS), and rubric validation.",
+      "references": [
+        "skills/keynote-film/references/runbook.md",
+        "skills/keynote-film/references/announcement-grammar.md",
+        "skills/keynote-film/references/craft.md",
+        "skills/keynote-film/references/film-format.md",
+        "skills/keynote-film/references/motion-policy.md",
+        "skills/keynote-film/references/plate-pipeline.md",
+        "skills/keynote-film/references/project-profile.md",
+        "skills/keynote-film/references/quality-rubric.md",
+        "skills/keynote-film/references/transitions.md"
+      ],
+      "scriptsDir": "skills/keynote-film/scripts",
+      "examples": [
+        "examples/keynote-film.example.json",
+        "examples/KEYNOTE.example.md"
+      ]
+    }
+  ],
+  "nativeHelpers": {
+    "macos": {
+      "dir": "native/macos",
+      "entry": "native/macos/record.sh",
+      "purpose": "Native macOS/iOS screen capture plus Swift cursor-overlay and karaoke-overlay compositing."
+    }
+  }
+}

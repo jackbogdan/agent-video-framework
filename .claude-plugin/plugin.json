@@ -1,0 +1,12 @@
+{
+  "name": "agent-video-framework",
+  "version": "1.0.0",
+  "description": "Portable AI-agent framework for product walkthrough videos, framed product shots, and Apple-style keynote announcement films.",
+  "skills": "./skills/",
+  "mcpServers": {
+    "agent-video-framework": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/mcp-server.js"]
+    }
+  }
+}

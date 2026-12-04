@@ -1,0 +1,440 @@
+import { describe, it, expect } from 'vitest';
+import { longestPhrase, parseScript, transitionOf, validateFilm, type Film } from '../../src/keynote/film.js';
+import {
+  cameraAt,
+  clampCamera,
+  cursorAt,
+  cursorPath,
+  focusState,
+  frameAt,
+  keynoteEase,
+  lineKey,
+  motionSamples,
+  musicEnvelopeExpr,
+  musicWindows,
+  narrationLines,
+  planFilm,
+  resolveAnchor,
+  takeFromAlignment,
+  warpAt,
+  windowRect,
+  type Telemetry,
+} from '../../src/keynote/plan.js';
+
+const canvas = { width: 1920, height: 1080, fps: 30 };
+const media = { width: 1440, height: 900, duration: 8 };
+
+function film(shots: Film['acts'][number]['shots'], extra: Partial<Film> = {}): Film {
+  return {
+    format: 'keynote',
+    title: 'Test',
+    acts: [
+      { id: 'open', kind: 'open', backdrop: 'night', shots: [{ type: 'words', phrases: ['See it.'] }] },
+      { id: 'main', kind: 'chapter', backdrop: 'mist', shots },
+      { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'Test' }] },
+    ],
+    ...extra,
+  };
+}
+
+const telemetry: Telemetry = {
+  positions: [
+    { actionIndex: 1, x: 1066, y: 792, targetX: 1057, targetY: 783, targetW: 18, targetH: 18 },
+    { actionIndex: 3, x: 720, y: 719, targetX: 359, targetY: 629, targetW: 722, targetH: 180 },
+  ],
+  timings: [
+    { actionIndex: 1, segmentIndex: 0, actionType: 'click', startTime: 1.0, endTime: 1.75, pointerArriveTime: 1.6, triggerTime: 1.6 },
+    { actionIndex: 3, segmentIndex: 0, actionType: 'scroll', startTime: 3.6, endTime: 6.9 },
+  ],
+};
+
+describe('validateFilm', () => {
+  it('accepts a well-formed film with no style notes', () => {
+    const f = film([{ type: 'title', text: 'Visibility' }]);
+    const r = validateFilm(f);
+    expect(r.ok).toBe(true);
+    expect(r.issues).toEqual([]);
+  });
+
+  it('rejects missing required fields and unknown types', () => {
+    const f = film([{ type: 'screen' } as never, { type: 'hologram' } as never]);
+    const r = validateFilm(f);
+    expect(r.ok).toBe(false);
+    expect(r.issues.map(i => i.message)).toEqual(expect.arrayContaining([
+      'screen shot requires src',
+      'unknown shot type "hologram"',
+    ]));
+  });
+
+  it('lints announcement grammar as style, not errors', () => {
+    const f = film([
+      { type: 'screen', src: 'a.mp4', say: 'This single sentence keeps going and going without any pause for the viewer at all.' },
+      { type: 'stat', value: 'lots', label: 'faster' },
+    ]);
+    const r = validateFilm(f);
+    expect(r.ok).toBe(true);
+    const style = r.issues.filter(i => i.level === 'style').map(i => i.message);
+    expect(style.some(m => m.includes('phrase of'))).toBe(true);
+    expect(style.some(m => m.includes('stat value'))).toBe(true);
+    expect(style.some(m => m.includes('chapters open with a title card'))).toBe(true);
+  });
+
+  it('measures phrases between punctuation', () => {
+    expect(longestPhrase('Supervised. Approve for me. Or full access.')).toBe(3);
+  });
+});
+
+describe('planFilm timing', () => {
+  it('extends shots to fit narration plus the beat and overlaps transitions', () => {
+    const f = film([
+      { type: 'title', text: 'Visibility', in: 'dissolve' },
+      { type: 'screen', src: 'a.mp4', in: 'zoom', say: 'x' },
+    ]);
+    const plan = planFilm(f, {
+      media: new Map([[2, media]]),
+      telemetry: new Map(),
+      clips: new Map([[lineKey(2, 0), 10]]),
+    });
+    const [open, title, screen, end] = plan.shots;
+    expect(open.start).toBe(0);
+    expect(title.start).toBeCloseTo(open.end - 0.6, 3);
+    expect(screen.duration).toBeCloseTo(0.35 + 10 + 0.6, 3);
+    expect(screen.lines[0].at).toBeCloseTo(screen.start + 0.35, 3);
+    expect(end.start).toBeCloseTo(screen.end, 3);
+    expect(plan.duration).toBeCloseTo(end.end, 3);
+  });
+
+  it('never overlaps narration clips', () => {
+    const f = film([
+      { type: 'title', text: 'A', say: 'a', duration: 0.5 },
+      { type: 'title', text: 'B', say: 'b', in: 'dissolve' },
+    ]);
+    const plan = planFilm(f, { media: new Map(), telemetry: new Map(), clips: new Map([[lineKey(1, 0), 3], [lineKey(2, 0), 2]]) });
+    const a = plan.shots[1].lines[0];
+    const b = plan.shots[2].lines[0];
+    expect(b.at).toBeGreaterThanOrEqual(a.at + a.duration + 0.2 - 1e-6);
+  });
+
+  it('defaults to cut and fills transition durations', () => {
+    expect(transitionOf({ type: 'title', text: 'x' })).toEqual({ type: 'cut', duration: 0 });
+    expect(transitionOf({ type: 'title', text: 'x', in: 'dissolve' })).toEqual({ type: 'dissolve', duration: 0.6 });
+    expect(transitionOf({ type: 'title', text: 'x', in: { type: 'blur', duration: 0.3 } })).toEqual({ type: 'blur', duration: 0.3 });
+  });
+});
+
+describe('virtual camera', () => {
+  const win = windowRect(canvas, media, 0.8);
+
+  it('places the wide window centred inside the canvas', () => {
+    expect(win.x + win.w / 2).toBeCloseTo(960, 3);
+    expect(win.y + win.h / 2).toBeCloseTo(540, 3);
+    expect(win.w).toBeLessThanOrEqual(1920 * 0.8 + 1e-6);
+  });
+
+  it('pads tiny targets and caps zoom', () => {
+    const s = focusState(canvas, win, media, { x: 1057, y: 783, w: 18, h: 18 });
+    expect(s.z).toBeGreaterThan(1);
+    expect(s.z).toBeLessThanOrEqual(1.8);
+  });
+
+  it('clamps so a zoomed window never exposes backdrop on a covered axis', () => {
+    const edge = clampCamera(canvas, win, { z: 1.8, cx: win.x + win.w, cy: win.y + win.h });
+    const halfW = 960 / 1.8;
+    expect(edge.cx).toBeCloseTo(win.x + win.w - halfW, 3);
+  });
+
+  it('auto camera establishes wide, then pushes before the pointer lands', () => {
+    const f = film([{ type: 'screen', src: 'a.mp4' }]);
+    const plan = planFilm(f, { media: new Map([[1, media]]), telemetry: new Map([[1, telemetry]]), clips: new Map() });
+    const keys = plan.shots[1].camera!;
+    expect(keys[0]).toMatchObject({ at: 0 });
+    expect(keys[0].state.z).toBe(1);
+    expect(keys[1].at).toBeGreaterThanOrEqual(1.2);
+    expect(keys[1].state.z).toBeGreaterThan(1);
+    const mid = cameraAt(keys, keys[1].at + keys[1].ease / 2);
+    expect(mid.z).toBeGreaterThan(1);
+    expect(mid.z).toBeLessThan(keys[1].state.z);
+  });
+});
+
+describe('cursor', () => {
+  it('arrives exactly at the measured pointer time and presses at the trigger', () => {
+    const keys = cursorPath(telemetry);
+    const atArrive = cursorAt(keys, 1.6)!;
+    expect(atArrive.x).toBeCloseTo(1066, 3);
+    expect(atArrive.y).toBeCloseTo(792, 3);
+    expect(cursorAt(keys, 1.6)!.pressed).toBeGreaterThan(0.9);
+    expect(cursorAt(keys, 2.5)!.pressed).toBe(0);
+  });
+
+  it('offsets telemetry by the trimmed source start', () => {
+    const keys = cursorPath(telemetry, 1.0);
+    expect(cursorAt(keys, 0.6)!.x).toBeCloseTo(1066, 3);
+  });
+});
+
+describe('frameAt', () => {
+  it('layers outgoing and incoming shots during a dissolve', () => {
+    const f = film([{ type: 'title', text: 'A' }, { type: 'title', text: 'B', in: 'dissolve' }]);
+    const plan = planFilm(f, { media: new Map(), telemetry: new Map(), clips: new Map() });
+    const b = plan.shots[2];
+    const layers = frameAt(plan, b.start + 0.3);
+    expect(layers.map(l => l.index)).toEqual([1, 2]);
+    expect(layers[1].opacity).toBeGreaterThan(0);
+    expect(layers[1].opacity).toBeLessThan(1);
+    expect(frameAt(plan, b.start + 1).map(l => l.index)).toEqual([2]);
+  });
+
+  it('maps shot time to source time and holds the last frame', () => {
+    const f = film([{ type: 'screen', src: 'a.mp4', from: 2, to: 4, duration: 5 }]);
+    const plan = planFilm(f, { media: new Map([[1, media]]), telemetry: new Map(), clips: new Map() });
+    const s = plan.shots[1];
+    expect(frameAt(plan, s.start + 1)[0].sourceTime).toBeCloseTo(3, 3);
+    expect(frameAt(plan, s.start + 4.5)[0].sourceTime).toBeCloseTo(4, 3);
+  });
+});
+
+describe('demo shots', () => {
+  const demoFilm = film([
+    { type: 'title', text: 'Context' },
+    {
+      type: 'demo',
+      src: 'a.mp4',
+      beats: [
+        { at: 0.1, say: 'This ring shows how full it is.' },
+        { at: 'arrive:1', say: 'I click it.' },
+        { at: 'action:3', lead: 0.2, say: 'And there is the breakdown.' },
+      ],
+    },
+  ]);
+
+  it('reads every line in film order for continuous delivery', () => {
+    expect(narrationLines(demoFilm).map(l => l.key)).toEqual(['2:0', '2:1', '2:2']);
+  });
+
+  it('resolves beat anchors from telemetry', () => {
+    expect(resolveAnchor('arrive:1', telemetry)).toBeCloseTo(1.6, 3);
+    expect(resolveAnchor('action:3', telemetry)).toBeCloseTo(3.6, 3);
+    expect(resolveAnchor(2, telemetry)).toBe(2);
+    expect(() => resolveAnchor('action:9', telemetry)).toThrow(/no matching action/);
+  });
+
+  it('plays in real time and lands each beat on its moment without overlap', () => {
+    const plan = planFilm(demoFilm, {
+      media: new Map([[2, media]]),
+      telemetry: new Map([[2, telemetry]]),
+      clips: new Map([[lineKey(2, 0), 1.2], [lineKey(2, 1), 0.8], [lineKey(2, 2), 1.5]]),
+    });
+    const demo = plan.shots[2];
+    expect(demo.duration).toBeCloseTo(8, 3);
+    const [a, b, c] = demo.lines;
+    expect(a.at - demo.start).toBeCloseTo(0.15, 3);
+    expect(b.at - demo.start).toBeCloseTo(Math.max(1.6 - 0.5, 0.15 + 1.2 + 0.2), 3);
+    expect(c.at - demo.start).toBeCloseTo(3.6 - 0.2, 3);
+    expect(b.at).toBeGreaterThanOrEqual(a.at + a.duration);
+    expect(demo.window!.w).toBeGreaterThanOrEqual(1920);
+    expect(demo.window!.h).toBeGreaterThanOrEqual(1080);
+  });
+
+  it('flags announcer lines on demos and bad anchors', () => {
+    const f = film([{ type: 'title', text: 'X' }, { type: 'demo', src: 'a.mp4', say: 'Voice-over', beats: [{ at: 'soon', say: 'x' }] }]);
+    const r = validateFilm(f);
+    expect(r.ok).toBe(false);
+    expect(r.issues.map(i => i.message)).toEqual(expect.arrayContaining([
+      'demos narrate live: move the line into beats anchored to what happens on screen',
+      'anchor must be seconds, "action:N", "arrive:N" or "aha"',
+    ]));
+  });
+});
+
+describe('measured keynote motion', () => {
+  it('eases like the measured keynote camera: fast attack, peak velocity near 35%, long settle', () => {
+    const at = (p: number) => {
+      let lo = 0; let hi = 1;
+      for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (keynoteEase(m) < p) lo = m; else hi = m; }
+      return lo;
+    };
+    expect(at(0.1)).toBeCloseTo(0.11, 1);
+    expect(at(0.9)).toBeCloseTo(0.73, 1);
+    let peak = 0; let best = 0;
+    for (let x = 0.01; x < 1; x += 0.01) {
+      const v = keynoteEase(x + 0.005) - keynoteEase(x - 0.005);
+      if (v > best) { best = v; peak = x; }
+    }
+    expect(peak).toBeGreaterThan(0.28);
+    expect(peak).toBeLessThan(0.42);
+    expect(keynoteEase(0)).toBe(0);
+    expect(keynoteEase(1)).toBe(1);
+  });
+
+  it('laptop demos open already pushing in, settle full-screen, then hold still', () => {
+    const f = film([{ type: 'title', text: 'Context', tone: 'section' }, { type: 'demo', src: 'a.mp4', frame: 'laptop' }]);
+    const plan = planFilm(f, { media: new Map([[2, media]]), telemetry: new Map([[2, telemetry]]), clips: new Map() });
+    const demo = plan.shots[2];
+    const first = frameAt(plan, demo.start)[0].camera!;
+    const settled = frameAt(plan, demo.start + 0.95)[0].camera!;
+    const later = frameAt(plan, demo.start + 1.3)[0].camera!;
+    expect(first.z).toBeGreaterThan(1.05);
+    expect(first.z).toBeLessThan(settled.z);
+    expect(settled.z * demo.window!.w).toBeGreaterThanOrEqual(1920 - 1);
+    expect(later.z).toBeCloseTo(settled.z, 3);
+  });
+
+  it('flies through the outgoing shot and lands the next one in motion', () => {
+    const f = film([{ type: 'title', text: 'A' }, { type: 'title', text: 'B', in: 'through' }]);
+    const plan = planFilm(f, { media: new Map(), telemetry: new Map(), clips: new Map() });
+    const b = plan.shots[2];
+    const mid = frameAt(plan, b.start + b.transition.duration! * 0.6);
+    const out = mid.find(l => l.index === 1)!;
+    const inc = mid.find(l => l.index === 2)!;
+    expect(out.scale).toBeGreaterThan(1.5);
+    expect(out.blur).toBeGreaterThan(5);
+    expect(inc.scale).toBeGreaterThan(1);
+    expect(inc.blur).toBeGreaterThan(0);
+  });
+
+  it('asks for motion-blur sub-frames only while something moves', () => {
+    const f = film([{ type: 'title', text: 'Context', tone: 'section' }, { type: 'demo', src: 'a.mp4', frame: 'laptop' }]);
+    const plan = planFilm(f, { media: new Map([[2, media]]), telemetry: new Map(), clips: new Map() });
+    const demo = plan.shots[2];
+    expect(motionSamples(plan, demo.start + 0.1, 4)).toBeGreaterThan(1);
+    expect(motionSamples(plan, demo.start + 3, 4)).toBe(1);
+    expect(motionSamples(plan, plan.shots[1].start + 1, 4)).toBe(1);
+  });
+});
+
+describe('motion policy', () => {
+  it('cuts each phrase in on the word the presenter says it', async () => {
+    const { phraseTimes } = await import('../../src/keynote/render.js');
+    const text = 'Three questions. What does it know? What did it change?';
+    const characters = text.split('');
+    const startTimes = characters.map((_, i) => i * 0.05);
+    const times = phraseTimes(['What does it know?', 'What did it change?'], { characters, startTimes }, 1.0);
+    expect(times[0]).toBeCloseTo(1.0 + text.indexOf('What does') * 0.05 - 0.05, 3);
+    expect(times[1]).toBeCloseTo(1.0 + text.indexOf('What did') * 0.05 - 0.05, 3);
+    expect(times[1]).toBeGreaterThan(times[0]);
+  });
+
+  it('gives fly-through exits a long accelerating push by default', () => {
+    expect(transitionOf({ type: 'title', text: 'x', in: 'through' })).toEqual({ type: 'through', duration: 0.9 });
+  });
+});
+
+describe('music windows', () => {
+  const f = film([
+    { type: 'title', text: 'Know', tone: 'section' },
+    { type: 'screen', src: 'a.raw.mp4', say: 'Talk stays dry here.' },
+    { type: 'screen', src: 'b.raw.mp4', in: 'through', say: 'Into the next one.' },
+  ]);
+  const clips = new Map([[lineKey(0, 0), 0], [lineKey(4, 0), 0]]);
+  const plan = planFilm(f, { media: new Map([[3, media], [4, media]]), telemetry: new Map(), clips });
+
+  it('plays in the open and close acts and around fly-throughs, not under talk', () => {
+    const w = musicWindows(f, plan);
+    const open = plan.shots[0];
+    const close = plan.shots[plan.shots.length - 1];
+    const talk = plan.shots[3];
+    expect(w[0].start).toBe(0);
+    expect(w.some(x => x.start <= open.start && x.end >= open.end)).toBe(true);
+    expect(w.some(x => x.end >= close.end - 0.001)).toBe(true);
+    const through = plan.shots[4];
+    expect(w.some(x => x.start <= through.start && x.end >= through.start)).toBe(true);
+    const mid = talk.start + talk.duration / 2;
+    expect(w.some(x => x.start <= mid && x.end >= mid)).toBe(false);
+  });
+
+  it('builds a clipped envelope expression', () => {
+    expect(musicEnvelopeExpr([])).toBe('0');
+    const e = musicEnvelopeExpr([{ start: 2, end: 5 }], 0.5);
+    expect(e).toBe('min(1,clip(min((t-1.500)/0.5,(5.500-t)/0.5),0,1))');
+  });
+});
+
+describe('recorded pointer track', () => {
+  const track = [
+    { t: 0, x: 100, y: 100 },
+    { t: 1, x: 200, y: 150 },
+    { t: 1.5, x: 200, y: 150, down: 1 },
+    { t: 1.6, x: 200, y: 150 },
+  ];
+  const keys = cursorPath({ positions: [], timings: [], track }, 0.5);
+
+  it('draws exactly where the recorder pointed, shifted to the shot window', () => {
+    expect(cursorAt(keys, 0)).toMatchObject({ x: 100, y: 100 });
+    expect(cursorAt(keys, 0.6)).toMatchObject({ x: 200, y: 150 });
+  });
+
+  it('presses on the rising edge of down', () => {
+    expect(keys.filter(k => k.press != null).map(k => k.press)).toEqual([1]);
+    expect(cursorAt(keys, 1.05)!.pressed).toBeGreaterThan(0.5);
+  });
+});
+
+describe('a-ha anchor', () => {
+  it('anchors to the recorded proof moment', () => {
+    const t: Telemetry = { positions: [], timings: [{ actionIndex: 4, segmentIndex: 0, actionType: 'aha', startTime: 9.2, endTime: 11.4 }] };
+    expect(resolveAnchor('aha', t)).toBe(9.2);
+    expect(() => resolveAnchor('aha', { positions: [], timings: [] })).toThrow(/a-ha/);
+  });
+});
+
+describe('scripted acts (one continuous take)', () => {
+  const script = "Next: what did it change? {dev} Say you asked for a few things. {dev.label} Turn-by-turn review. {demo} Just pick that turn {demo@action:3} from the rail. {demo@aha} Everything it touched.";
+  const shots: Film['acts'][number]['shots'] = [
+    { type: 'title', id: 'wall', text: 'Changes', tone: 'section' },
+    { type: 'clip', id: 'dev', src: 'dev.mp4', label: 'Turn-by-turn review' },
+    { type: 'demo', id: 'demo', src: 'turns.raw.mp4' },
+  ];
+  const f: Film = { ...film([]), acts: [
+    { id: 'open', kind: 'open', backdrop: 'night', shots: [{ type: 'words', phrases: ['See it.'] }] },
+    { id: 'change', kind: 'chapter', backdrop: 'mist', shots, script },
+    { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'Test' }] },
+  ] };
+
+  it('parses cues onto the words they land on', () => {
+    const { text, cues } = parseScript(script);
+    expect(text).not.toMatch(/[{}]/);
+    const dev = cues.find(c => c.ref === 'dev' && c.kind === 'cut')!;
+    expect(text.slice(dev.char).startsWith('Say you asked')).toBe(true);
+    const aha = cues.find(c => c.anchor === 'aha')!;
+    expect(text.slice(aha.char).startsWith('Everything')).toBe(true);
+  });
+
+  it('lints cues against the act', () => {
+    expect(validateFilm(f).ok).toBe(true);
+    const bad: Film = structuredClone(f);
+    bad.acts[1].script = script.replace('{dev}', '{nope}');
+    expect(validateFilm(bad).issues.some(i => /names no shot|cut cue/.test(i.message))).toBe(true);
+  });
+
+  it('cuts on the words and times labels and anchors from the take', () => {
+    const text = parseScript(script).text;
+    const alignment = { characters: [...text], startTimes: [...text].map((_, i) => i / 15) };
+    const take = takeFromAlignment(script, text.length / 15, alignment);
+    const tel: Telemetry = { positions: [], timings: [
+      { actionIndex: 3, segmentIndex: 0, actionType: 'click', startTime: 5.0, endTime: 6 },
+      { actionIndex: 4, segmentIndex: 0, actionType: 'aha', startTime: 8.0, endTime: 10 },
+    ] };
+    const plan = planFilm(f, { media: new Map([[2, media], [3, { ...media, duration: 12 }]]), telemetry: new Map([[3, tel]]), clips: new Map(), takes: new Map([[1, take]]) });
+    const [wall, dev, demo] = plan.shots.slice(1, 4);
+    const takeStart = wall.lines[0].at;
+    const cueT = (ref: string, kind: string, anchor?: string) => take.cues.find(c => c.ref === ref && c.kind === kind && (anchor == null || c.anchor === anchor))!.t;
+    expect(dev.start).toBeCloseTo(takeStart + cueT('dev', 'cut') - 0.12, 2);
+    expect(wall.end).toBeCloseTo(dev.start, 2);
+    expect(dev.labelAt).toBeCloseTo(takeStart + cueT('dev', 'label') - dev.start, 2);
+    const lt1 = takeStart + cueT('demo', 'anchor', 'action:3') - demo.start;
+    expect(demo.warp![0][1]).toBeCloseTo(5 - lt1, 2);
+    expect(demo.warp![1]).toEqual([expect.closeTo(lt1, 2), 5]);
+    expect(demo.warp![2][1]).toBe(8);
+    expect(wall.lines).toHaveLength(1);
+    expect(dev.lines).toHaveLength(0);
+  });
+
+  it('warps footage: holds on the result when the voice is long, speeds up (≤2.5x) when short', () => {
+    const pts: Array<[number, number]> = [[0, 0], [4, 2], [5, 6]];
+    expect(warpAt(pts, 1)).toBe(1);
+    expect(warpAt(pts, 3)).toBe(2);
+    expect(warpAt(pts, 4.5)).toBeCloseTo(3.25);
+    expect(warpAt(pts, 6)).toBe(7);
+  });
+});

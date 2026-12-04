@@ -1,0 +1,603 @@
+import { execFile, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { chromium, type Browser } from 'playwright';
+import { ContentCache, hashObject } from '../cache.js';
+import { buildCues, buildVtt, detectEncoder, encoderArgs } from '../compositor.js';
+import { resolveFfmpeg, resolveFfprobe } from '../ffmpeg-path.js';
+import type { Timeline } from '../timeline.js';
+import type { NarrationManifest } from '../tts.js';
+import { voiceLines, type VoicedLine } from './voice.js';
+import { validateFilm, type Film, type FilmIssue, type PresenterPlate, type Rect, type Shot } from './film.js';
+import { actKey, flattenShots, frameAt, MACRO_BEAT, motionSamples, musicEnvelopeExpr, musicWindows, narrationLines, planFilm, takeFromAlignment, type ActTake, type FilmPlan, type MediaFacts, type PlannedShot, type Telemetry } from './plan.js';
+import { renderBed, writeWav } from './music.js';
+
+const execFileAsync = promisify(execFile);
+const STAGE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'stage');
+const ORIGIN = 'https://keynote.local';
+const DEFAULT_VOICE = 'P4DhdyNCB4Nl6MA0sL45';
+
+export interface KeynoteOptions {
+  narrate?: boolean;
+  preview?: boolean;
+  still?: number;
+  stills?: number[];
+  cacheDir?: string;
+  forceSoftware?: boolean;
+  log?: (line: string) => void;
+}
+
+export interface KeynoteResult {
+  status: 'done' | 'invalid';
+  issues: FilmIssue[];
+  output?: string;
+  sheet?: string;
+  captions?: string;
+  plan?: FilmPlan;
+  stages?: { narrateMs: number; framesMs: number; mixMs: number; totalMs: number };
+}
+
+interface MediaSpec { width: number; height: number; fps?: number; frameCount?: number; frames?: string; ext?: string; src?: string }
+
+interface StageSpec {
+  index: number;
+  type: Shot['type'];
+  backdrop: string;
+  duration: number;
+  data: Shot;
+  window?: PlannedShot['window'];
+  hasCursor?: boolean;
+  media?: MediaSpec;
+  recap?: Array<{ src: string; claim: string }>;
+  wall?: { type: string; data: unknown; duration: number; media?: MediaSpec; window?: PlannedShot['window']; icon?: string };
+  items?: MediaSpec[];
+  detail?: MediaSpec[];
+  header?: MediaSpec;
+  itemsSel?: Array<string | null>;
+  itemAt?: number[];
+  icons?: Array<string | null>;
+  imgs?: Array<MediaSpec | null>;
+  videos?: Array<MediaSpec | null>;
+  icon?: string;
+  plate?: string;
+  phraseTimes?: number[];
+  presenter?: MediaSpec & { side: string; name?: string; role?: string };
+  macro?: Array<MediaSpec & { crop: Rect; dur: number; pan?: { x?: number; y?: number } }>;
+  devices?: Record<string, MediaSpec>;
+}
+
+interface PlacedLine { at: number; line: VoicedLine }
+
+export function phraseTimes(phrases: string[], alignment: { characters: string[]; startTimes: number[] }, lineStart: number): number[] {
+  const text = alignment.characters.join('').toLowerCase();
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+  let from = 0;
+  return phrases.map((p, i) => {
+    const needle = norm(p).split(' ').slice(0, 3).join(' ');
+    const stripped = text.replace(/[^a-z0-9 ]/g, ' ');
+    const idx = stripped.indexOf(needle, from);
+    if (idx < 0) return i === 0 ? 0 : NaN;
+    from = idx + needle.length;
+    return Math.max(0, lineStart + (alignment.startTimes[idx] ?? 0) - 0.05);
+  }).map((t, i, all) => (Number.isFinite(t) ? t : (all[i - 1] ?? 0) + 1));
+}
+
+function placeLines(plan: FilmPlan, voiced: VoicedLine[]): PlacedLine[] {
+  const byKey = new Map(voiced.map(v => [v.key, v]));
+  return plan.shots.flatMap(s => s.lines.map(l => ({ at: l.at, line: byKey.get(l.key)! }))).filter(p => p.line);
+}
+
+export async function renderKeynote(filmPath: string, outputDir: string, opts: KeynoteOptions = {}): Promise<KeynoteResult> {
+  const log = opts.log || (() => {});
+  const t0 = Date.now();
+  const film = JSON.parse(fs.readFileSync(filmPath, 'utf8')) as Film;
+  const { ok, issues } = validateFilm(film);
+  for (const i of issues) log(`  ${i.level === 'error' ? 'ERROR' : 'STYLE'} ${i.path}: ${i.message}`);
+  if (!ok) return { status: 'invalid', issues };
+
+  const baseDir = path.dirname(path.resolve(filmPath));
+  const resolve = (p: string) => (path.isAbsolute(p) ? p : path.resolve(baseDir, p));
+  fs.mkdirSync(outputDir, { recursive: true });
+  const cache = new ContentCache('keynote-frames', { dir: opts.cacheDir });
+  const flat = flattenShots(film);
+
+  if (opts.preview) {
+    film.canvas = { ...film.canvas, width: Math.round((film.canvas?.width ?? 1920) / 2), height: Math.round((film.canvas?.height ?? 1080) / 2), fps: 15 };
+  }
+  const fps = film.canvas?.fps ?? 30;
+
+  const media = new Map<number, MediaFacts>();
+  const telemetry = new Map<number, Telemetry>();
+  for (const [index, { shot }] of flat.entries()) {
+    if (shot.type === 'screen' || shot.type === 'presenter' || shot.type === 'lift' || shot.type === 'demo' || shot.type === 'clip') {
+      media.set(index, await probe(resolve(shot.src)));
+    }
+    if ((shot.type === 'screen' || shot.type === 'demo') && shot.telemetry !== false) {
+      const base = shot.telemetry ? resolve(shot.telemetry) : resolve(shot.src).replace(/(\.raw)?\.mp4$/i, '');
+      const positions = readJson(`${base}.positions.json`);
+      const timings = readJson(`${base}.timing.json`);
+      const track = readJson(`${base}.pointer.json`);
+      if (Array.isArray(positions) && Array.isArray(timings)) telemetry.set(index, { positions, timings, ...(Array.isArray(track) ? { track } : {}) });
+    }
+  }
+
+  const tN = Date.now();
+  const clipsDir = path.join(outputDir, 'narration');
+  const clips = new Map<string, number>();
+  let voiced: VoicedLine[] = [];
+  const lines = narrationLines(film);
+  if (opts.narrate && lines.length) {
+    loadDotEnv(baseDir);
+    voiced = await voiceLines(lines, clipsDir, {
+      voiceId: film.voice?.voiceId || process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE,
+      modelId: film.voice?.modelId,
+      settings: film.voice?.settings,
+      cache: { dir: opts.cacheDir },
+      log,
+    });
+    for (const v of voiced) if (v.duration > 0) clips.set(v.key, v.duration);
+    log(`  Voice: ${voiced.length} lines (${voiced.filter(v => v.cached).length} cached)`);
+  }
+  const narrateMs = Date.now() - tN;
+
+  const takes = new Map<number, ActTake>();
+  film.acts.forEach((act, ai) => {
+    if (act.script == null) return;
+    const v = voiced.find(x => x.key === actKey(ai));
+    if (v?.alignment && v.duration > 0) takes.set(ai, takeFromAlignment(act.script, v.duration, v.alignment));
+  });
+  const plan = planFilm(film, { media, telemetry, clips, takes });
+  fs.writeFileSync(path.join(outputDir, 'film.plan.json'), JSON.stringify(plan, null, 2));
+  for (const ps of plan.shots) {
+    if (!ps.warp) continue;
+    for (let i = 1; i < ps.warp.length; i++) {
+      const [t0, s0] = ps.warp[i - 1], [t1, s1] = ps.warp[i];
+      const speed = (s1 - s0) / Math.max(0.001, t1 - t0);
+      if (speed > 1.6) {
+        const msg = `${ps.id}: footage runs ${speed.toFixed(1)}x to reach its anchor at ${t1.toFixed(2)}s; give that moment more words in the script`;
+        issues.push({ level: 'style', path: `$.shots.${ps.id}`, message: msg });
+        log(`  ⚠ ${msg}`);
+      }
+    }
+  }
+  log(`Plan: ${plan.shots.length} shots, ${plan.duration.toFixed(1)}s at ${plan.canvas.width}x${plan.canvas.height}@${fps}`);
+
+  const stageShots: StageSpec[] = [];
+  const heroes: Array<{ src: string; claim: string }> = [];
+  const framesFor = async (src: string, from: number, to: number, key?: 'green' | 'none') => {
+    const dir = await extractFrames(resolve(src), from, to, fps, cache, log, key);
+    const ext = key === 'green' ? '.png' : '.jpg';
+    return { dir, ext, frameCount: fs.readdirSync(dir).filter(f => f.endsWith(ext)).length };
+  };
+  const plateSpec = async (plate: PresenterPlate, seconds: number) => {
+    const m = await probe(resolve(plate.src));
+    const from = plate.from ?? 0;
+    const f = await framesFor(plate.src, from, Math.min(m.duration, from + seconds + 0.5), plate.key);
+    return { width: m.width, height: m.height, fps, frameCount: f.frameCount, frames: fileUrl(`${f.dir}${path.sep}`), ext: f.ext, side: plate.side || 'left', name: plate.name, role: plate.role };
+  };
+  for (const ps of plan.shots) {
+    const s = ps.shot;
+    const spec: StageSpec = { index: ps.index, type: s.type, backdrop: ps.backdrop, duration: ps.duration, data: s };
+    if ((s.type === 'screen' || s.type === 'presenter' || s.type === 'demo' || s.type === 'clip') && ps.source) {
+      const f = await framesFor(s.src, ps.source.from, ps.source.to);
+      spec.media = { width: ps.source.width, height: ps.source.height, fps, frameCount: f.frameCount, frames: fileUrl(`${f.dir}${path.sep}`), ext: f.ext };
+      spec.window = ps.window;
+      spec.hasCursor = Boolean(ps.cursor?.length);
+      if ((s.type === 'screen' || s.type === 'demo' || s.type === 'clip') && s.claim) {
+        const heroT = s.heroAt ?? (ps.camera && ps.camera.length > 1 ? ps.camera[ps.camera.length - 1].at + 1.2 : ps.duration / 2);
+        const k = Math.min(f.frameCount - 1, Math.max(0, Math.round(Math.min(heroT, ps.source.to - ps.source.from) * fps)));
+        heroes.push({ src: fileUrl(path.join(f.dir, `${String(k + 1).padStart(5, '0')}${f.ext}`)), claim: s.claim });
+      }
+      if (s.type === 'demo' && s.presenter) spec.presenter = await plateSpec(s.presenter, ps.duration);
+    } else if (s.type === 'macro') {
+      spec.macro = [];
+      for (const it of s.items) {
+        const m = await probe(resolve(it.src));
+        const dur = it.dur ?? s.beat ?? MACRO_BEAT;
+        const f = await framesFor(it.src, it.at, Math.min(m.duration, it.at + dur + 0.3));
+        spec.macro.push({ width: m.width, height: m.height, fps, frameCount: f.frameCount, frames: fileUrl(`${f.dir}${path.sep}`), ext: f.ext, crop: it.crop, dur, pan: it.pan });
+      }
+    } else if (s.type === 'endcard' && s.devices) {
+      const dev: Record<string, MediaSpec> = {};
+      for (const [k, v] of Object.entries(s.devices)) {
+        if (!v) continue;
+        const ref = typeof v === 'string' ? { src: v, at: 0 } : v;
+        const img = await liftImage(resolve(ref.src), ref.at ?? 0, undefined, cache);
+        dev[k] = { width: img.width, height: img.height, src: fileUrl(img.file) };
+      }
+      spec.devices = dev;
+    } else if (s.type === 'motion' && (s.template === 'pick' || s.items.some(i => i.src))) {
+      const media: MediaSpec[] = [];
+      for (const it of s.items) {
+        if (!it.src) continue;
+        const m = await probe(resolve(it.src));
+        media.push({ width: m.width, height: m.height, src: fileUrl(resolve(it.src)) });
+      }
+      spec.items = media;
+      if (s.items.some(i => i.sel)) spec.itemsSel = s.items.filter(i => i.src).map(i => (i.sel ? fileUrl(resolve(i.sel)) : null));
+      const detail: MediaSpec[] = [];
+      for (const d of s.detail || []) {
+        const m = await probe(resolve(d.src));
+        detail.push({ width: m.width, height: m.height, src: fileUrl(resolve(d.src)) });
+      }
+      spec.detail = detail;
+      if (s.header) {
+        const m = await probe(resolve(s.header.src));
+        spec.header = { width: m.width, height: m.height, src: fileUrl(resolve(s.header.src)) };
+      }
+    } else if (s.type === 'motion' && s.ui) {
+      const lifted = await liftImage(resolve(s.ui.src), s.ui.at ?? 0, s.ui.crop, cache);
+      spec.media = { width: lifted.width, height: lifted.height, src: fileUrl(lifted.file) };
+    } else if (s.type === 'title' && (s.icon || s.plate)) {
+      if (s.icon) spec.icon = fileUrl(resolve(s.icon));
+      if (s.plate) spec.plate = fileUrl(resolve(s.plate));
+    } else if (s.type === 'lift') {
+      const lifted = await liftImage(resolve(s.src), s.at ?? 0, s.crop, cache);
+      spec.media = { width: lifted.width, height: lifted.height, src: fileUrl(lifted.file) };
+    } else if (s.type === 'stage') {
+      const w = s.wall;
+      spec.wall = { type: w.type, data: w, duration: ps.duration };
+      if (w.type === 'title' && w.icon) spec.wall.icon = fileUrl(resolve(w.icon));
+      if (w.type === 'lift') {
+        const lifted = await liftImage(resolve(w.src), w.at ?? 0, w.crop, cache);
+        spec.wall.media = { width: lifted.width, height: lifted.height, src: fileUrl(lifted.file) };
+      } else if (w.type === 'screen') {
+        const m = await probe(resolve(w.src));
+        const from = w.from ?? 0;
+        const f = await framesFor(w.src, from, Math.min(w.to ?? m.duration, m.duration));
+        spec.wall.media = { width: m.width, height: m.height, fps, frameCount: f.frameCount, frames: fileUrl(`${f.dir}${path.sep}`), ext: f.ext };
+        spec.wall.window = { x: 0, y: 0, w: plan.canvas.width, h: plan.canvas.height };
+      }
+      if (s.presenter) spec.presenter = await plateSpec(s.presenter, ps.duration);
+    }
+    if (s.type === 'motion' && s.items.some(i => i.video)) {
+      spec.videos = [];
+      for (const i of s.items) {
+        if (!i.video) { spec.videos.push(null); continue; }
+        const m = await probe(resolve(i.video));
+        const f = await framesFor(i.video, 0, Math.min(m.duration, ps.duration + 0.5));
+        spec.videos.push({ width: m.width, height: m.height, fps, frameCount: f.frameCount, frames: fileUrl(`${f.dir}${path.sep}`), ext: f.ext });
+      }
+    }
+    if (s.type === 'motion' && s.items.some(i => i.icon || i.img)) {
+      spec.icons = s.items.map(i => (i.icon ? fileUrl(resolve(i.icon)) : null));
+      spec.imgs = [];
+      for (const i of s.items) {
+        if (!i.img) { spec.imgs.push(null); continue; }
+        const m = await probe(resolve(i.img));
+        spec.imgs.push({ width: m.width, height: m.height, src: fileUrl(resolve(i.img)) });
+      }
+    }
+    stageShots.push(spec);
+  }
+  for (const spec of stageShots) if (spec.type === 'recap') spec.recap = heroes;
+  for (const spec of stageShots) {
+    const ps = plan.shots[spec.index];
+    if (ps.itemAt) spec.itemAt = ps.itemAt;
+    if (spec.type === 'words' && ps.itemAt) spec.phraseTimes = ps.itemAt;
+    if (ps.labelAt == null) continue;
+    if (spec.type === 'words') {
+      const n = (spec.data as { phrases: string[] }).phrases.length;
+      spec.phraseTimes = Array.from({ length: n }, (_, i) => ps.labelAt! + i * 1.1);
+    } else {
+      spec.data = { ...spec.data, labelAt: ps.labelAt } as Shot;
+    }
+  }
+  const voicedByKey = new Map(voiced.map(v => [v.key, v]));
+  for (const spec of stageShots) {
+    if (spec.type !== 'words' || spec.phraseTimes) continue;
+    const ps = plan.shots[spec.index];
+    const line = ps.lines[0];
+    const v = line && voicedByKey.get(line.key);
+    if (!v?.alignment) continue;
+    spec.phraseTimes = phraseTimes((spec.data as { phrases: string[] }).phrases, v.alignment, line.at - ps.start);
+  }
+  const fontFaces = (film.theme?.fonts || []).map(f => ({ ...f, src: fileUrl(resolve(f.src)) }));
+
+  const tF = Date.now();
+  const stageSource = ['stage.html', 'stage.css', 'stage.js'].map(f => fs.readFileSync(path.join(STAGE_DIR, f), 'utf8')).join('\n');
+  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), v: 1 });
+  const picturePath = path.join(outputDir, `${slug(film.title)}.picture.mp4`);
+  const pictureKeyPath = `${picturePath}.key`;
+  const reusePicture = opts.still == null && !opts.stills?.length && fs.existsSync(picturePath)
+    && fs.existsSync(pictureKeyPath) && fs.readFileSync(pictureKeyPath, 'utf8') === pictureKey;
+  if (reusePicture) log('  Picture unchanged: reusing rendered frames');
+  const browser = reusePicture ? null : await launch();
+  const outBase = path.join(outputDir, slug(film.title));
+  let videoOnly = reusePicture ? picturePath : '';
+  if (browser) try {
+    const page = await browser.newPage({ viewport: { width: plan.canvas.width, height: plan.canvas.height }, deviceScaleFactor: 1 });
+    await page.route(`${ORIGIN}/**`, async route => {
+      const url = new URL(route.request().url());
+      const file = url.pathname.startsWith('/file/')
+        ? decodeURIComponent(url.pathname.slice('/file/'.length))
+        : path.join(STAGE_DIR, path.basename(url.pathname) || 'stage.html');
+      if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: 'missing' });
+      await route.fulfill({ body: fs.readFileSync(file), contentType: contentType(file) });
+    });
+    await page.goto(`${ORIGIN}/stage.html`);
+    await page.evaluate(spec => (window as unknown as { __keynoteInit: (s: unknown) => Promise<boolean> }).__keynoteInit(spec), {
+      canvas: plan.canvas,
+      theme: { ...film.theme, fonts: fontFaces },
+      shots: stageShots,
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const capture = async (format: 'jpeg' | 'png') => {
+      const r = await cdp.send('Page.captureScreenshot', { format, quality: format === 'jpeg' ? 92 : undefined, optimizeForSpeed: true });
+      return Buffer.from(r.data, 'base64');
+    };
+    const apply = (t: number) => page.evaluate(layers => (window as unknown as { __keynoteApply: (l: unknown) => Promise<boolean> }).__keynoteApply(layers), frameAt(plan, t));
+
+    const textIssues: string[] = [];
+    for (const ps of plan.shots) {
+      await apply(ps.start + Math.min(ps.duration * 0.6, ps.duration - 0.05));
+      textIssues.push(...await page.evaluate(() => (window as unknown as { __keynoteTextIssues: () => string[] }).__keynoteTextIssues()));
+    }
+    if (textIssues.length) throw new Error(`text is clipped or off-frame:\n  ${[...new Set(textIssues)].join('\n  ')}`);
+
+    if (opts.stills?.length) {
+      const outs: string[] = [];
+      for (const t of opts.stills) {
+        await apply(t);
+        const out = `${outBase}.still-${t.toFixed(2)}.png`;
+        fs.writeFileSync(out, await capture('png'));
+        outs.push(out);
+      }
+      return { status: 'done', issues, output: outs.join('\n'), plan };
+    }
+    if (opts.still != null) {
+      await apply(opts.still);
+      const out = `${outBase}.still-${opts.still.toFixed(2)}.png`;
+      fs.writeFileSync(out, await capture('png'));
+      return { status: 'done', issues, output: out, plan };
+    }
+
+    const encoder = await detectEncoder(opts.forceSoftware);
+    videoOnly = picturePath;
+    const K = opts.preview ? 1 : 4;
+    const blurChain = K > 1 ? ['-vf', `tmix=frames=${K},select='not(mod(n+1\\,${K}))',setpts=N/(${fps}*TB)`] : [];
+    const ff = spawn(await resolveFfmpeg(), [
+      '-y', '-hide_banner', '-loglevel', 'error',
+      '-f', 'image2pipe', '-framerate', String(fps * K), '-c:v', 'mjpeg', '-i', '-',
+      ...blurChain,
+      ...encoderArgs(encoder, { bitrate: opts.preview ? '4000k' : '14000k', crf: 17 }),
+      '-r', String(fps), videoOnly,
+    ], { stdio: ['pipe', 'ignore', 'pipe'] });
+    let ffErr = '';
+    ff.stderr.on('data', d => { ffErr += d; });
+    const ffDone = new Promise<void>((res, rej) => ff.on('close', code => (code === 0 ? res() : rej(new Error(`ffmpeg frame encode failed: ${ffErr.slice(-800)}`)))));
+
+    const total = Math.round(plan.duration * fps);
+    const write = async (buf: Buffer) => { if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); };
+    let blurred = 0;
+    for (let f = 0; f < total; f++) {
+      const t = f / fps;
+      const samples = K > 1 ? Math.min(K, motionSamples(plan, t, K)) : 1;
+      if (samples <= 1) {
+        await apply(t);
+        const buf = await capture('jpeg');
+        for (let k = 0; k < K; k++) await write(buf);
+      } else {
+        blurred++;
+        for (let k = 0; k < K; k++) {
+          await apply(t + ((k + 0.5) / K - 0.5) * (0.5 / fps));
+          await write(await capture('jpeg'));
+        }
+      }
+      if (f % (fps * 5) === 0) log(`  frame ${f}/${total}`);
+    }
+    log(`  motion blur on ${blurred}/${total} frames`);
+    ff.stdin.end();
+    await ffDone;
+    fs.writeFileSync(pictureKeyPath, pictureKey);
+  } finally {
+    await browser.close();
+  }
+  const framesMs = Date.now() - tF;
+
+  const tM = Date.now();
+  const output = `${outBase}.mp4`;
+  const placed = placeLines(plan, voiced);
+  let music: { src: string; gainDb?: number; duckDb?: number; envelope?: string; fades?: boolean } | undefined;
+  if (film.music?.cues?.length) {
+    const bedFile = path.join(outputDir, 'music-cues.wav');
+    const args = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-t', plan.duration.toFixed(3), '-i', 'anullsrc=r=48000:cl=stereo'];
+    const parts: string[] = [];
+    let k = 1;
+    for (const c of film.music.cues) {
+      const src = resolve(c.src);
+      const m = await probe(src);
+      const at = c.at === 'start' ? 0 : c.at === 'end' ? Math.max(0, plan.duration - m.duration - (c.endPad ?? 0)) : c.at;
+      args.push('-i', src);
+      const ms = Math.round(at * 1000);
+      parts.push(`[${k}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=${c.gainDb ?? 0}dB,adelay=${ms}|${ms}[c${k}]`);
+      k++;
+    }
+    const ins = Array.from({ length: k - 1 }, (_, i) => `[c${i + 1}]`).join('');
+    args.push('-filter_complex', `${parts.join(';')};[0:a]${ins}amix=inputs=${k}:duration=first:normalize=0[bed]`, '-map', '[bed]', '-t', plan.duration.toFixed(3), bedFile);
+    await execFileAsync(await resolveFfmpeg(), args, { maxBuffer: 32 * 1024 * 1024 });
+    music = { src: bedFile, gainDb: film.music.gainDb ?? -4, duckDb: film.music.duckDb ?? 10, fades: false };
+  } else if (film.music?.src) {
+    music = { ...film.music, src: resolve(film.music.src) };
+  } else if (film.music?.generate) {
+    const g = typeof film.music.generate === 'object' ? film.music.generate : {};
+    const bedFile = path.join(outputDir, 'music-bed.wav');
+    writeWav(bedFile, renderBed({ duration: plan.duration, bpm: g.bpm, seed: g.seed }));
+    music = { src: bedFile, gainDb: film.music.gainDb ?? -20, duckDb: film.music.duckDb ?? 4 };
+  }
+  if (music && !film.music?.cues?.length && (film.music?.mode ?? 'transitions') === 'transitions') {
+    music.envelope = musicEnvelopeExpr(musicWindows(film, plan));
+    if (film.music?.gainDb == null) music.gainDb = -8;
+  }
+  await mix(videoOnly, plan, placed, clipsDir, music, output);
+
+  let captions: string | undefined;
+  if (placed.length) {
+    const manifest: NarrationManifest = {
+      voiceId: '', modelId: '', segmentGap: 0,
+      clips: placed.map((p, i) => ({ index: i, text: p.line.text, duration: p.line.duration, file: p.line.file, timing: 'during' as const, alignment: p.line.alignment })),
+    };
+    const timeline: Timeline = { segments: [], audio: placed.map((p, i) => ({ clipIndex: i, file: p.line.file, at: p.at, duration: p.line.duration })), totalDuration: plan.duration };
+    const cues = buildCues(timeline, manifest);
+    if (cues.length) {
+      captions = `${outBase}.vtt`;
+      fs.writeFileSync(captions, buildVtt(cues));
+    }
+  }
+  const sheet = `${outBase}.sheet.jpg`;
+  await contactSheet(output, plan.duration, sheet);
+  const mixMs = Date.now() - tM;
+
+  const stages = { narrateMs, framesMs, mixMs, totalMs: Date.now() - t0 };
+  fs.writeFileSync(path.join(outputDir, 'keynote-report.json'), JSON.stringify({ output, duration: plan.duration, issues, stages }, null, 2));
+  return { status: 'done', issues, output, sheet, captions, plan, stages };
+}
+
+async function mix(
+  video: string,
+  plan: FilmPlan,
+  placed: PlacedLine[],
+  clipsDir: string,
+  music: { src: string; gainDb?: number; duckDb?: number; envelope?: string; fades?: boolean } | undefined,
+  output: string,
+): Promise<void> {
+  const inputs = ['-i', video];
+  const filters: string[] = [];
+  const voices: string[] = [];
+  let n = 1;
+  for (const p of placed) {
+    inputs.push('-i', path.join(clipsDir, p.line.file));
+    const ms = Math.round(p.at * 1000);
+    filters.push(`[${n}:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay=${ms}|${ms}[v${n}]`);
+    voices.push(`[v${n}]`);
+    n++;
+  }
+  const dur = plan.duration.toFixed(3);
+  inputs.push('-f', 'lavfi', '-t', dur, '-i', 'anullsrc=r=48000:cl=stereo');
+  const silence = `[${n++}:a]`;
+  const voiceBus = voices.length ? '[voice]' : silence;
+  if (voices.length) filters.push(`${voices.join('')}${silence}amix=inputs=${voices.length + 1}:duration=longest:normalize=0[voice]`);
+
+  let bus = voiceBus;
+  if (music) {
+    inputs.push('-stream_loop', '-1', '-i', music.src);
+    const m = n++;
+    const fadeOut = Math.max(0, plan.duration - 2.5).toFixed(3);
+    filters.push(`[${m}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=0:${dur},volume=${music.gainDb ?? -6}dB${music.envelope ? `,volume=eval=frame:volume='${music.envelope}'` : ''}${music.fades === false ? '' : `,afade=t=in:d=1.2,afade=t=out:st=${fadeOut}:d=2.5`}[bed]`);
+    if (voices.length) {
+      const ratio = Math.min(20, Math.max(1.5, Math.abs(music.duckDb ?? 10) / 1.5));
+      filters.push(`[voice]asplit=2[vmix][vkey]`);
+      filters.push(`[bed][vkey]sidechaincompress=threshold=0.03:ratio=${ratio}:attack=40:release=450[ducked]`);
+      filters.push(`[vmix][ducked]amix=inputs=2:duration=first:normalize=0[pre]`);
+    } else {
+      filters.push(`${voiceBus}[bed]amix=inputs=2:duration=first:normalize=0[pre]`);
+    }
+    bus = '[pre]';
+  }
+  filters.push(`${bus}loudnorm=I=-16:TP=-1:LRA=7,aresample=48000[aout]`);
+
+  await execFileAsync(await resolveFfmpeg(), [
+    '-y', '-hide_banner', '-loglevel', 'error',
+    ...inputs,
+    '-filter_complex', filters.join(';'),
+    '-map', '0:v', '-map', '[aout]',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-t', dur, '-movflags', '+faststart',
+    output,
+  ], { maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function extractFrames(src: string, from: number, to: number, fps: number, cache: ContentCache, log: (l: string) => void, chroma?: 'green' | 'none'): Promise<string> {
+  const st = fs.statSync(src);
+  const key = hashObject({ src, size: st.size, mtime: st.mtimeMs, from, to, fps, chroma: chroma || null, v: 1 });
+  const dir = path.join(cache.root, key);
+  if (fs.existsSync(path.join(dir, '.done'))) return dir;
+  fs.mkdirSync(dir, { recursive: true });
+  log(`  frames: ${path.basename(src)} [${from.toFixed(2)}–${to.toFixed(2)}s]`);
+  await execFileAsync(await resolveFfmpeg(), [
+    '-y', '-hide_banner', '-loglevel', 'error',
+    '-ss', from.toFixed(3), '-to', to.toFixed(3), '-i', src,
+    ...(chroma === 'green'
+      ? ['-vf', `fps=${fps},chromakey=0x00d000:0.18:0.08,despill=green,format=rgba`, path.join(dir, '%05d.png')]
+      : ['-vf', `fps=${fps}`, '-q:v', '2', path.join(dir, '%05d.jpg')]),
+  ]);
+  fs.writeFileSync(path.join(dir, '.done'), '');
+  return dir;
+}
+
+async function liftImage(src: string, at: number, crop: Rect | undefined, cache: ContentCache): Promise<{ file: string; width: number; height: number }> {
+  if (!/\.(mp4|webm|mov|m4v)$/i.test(src)) {
+    const m = await probe(src);
+    return { file: src, width: m.width, height: m.height };
+  }
+  const st = fs.statSync(src);
+  const key = hashObject({ src, size: st.size, mtime: st.mtimeMs, at, crop: crop || null, v: 1 });
+  const file = path.join(cache.root, 'lift', `${key}.png`);
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const vf = crop ? ['-vf', `crop=${Math.round(crop.w)}:${Math.round(crop.h)}:${Math.round(crop.x)}:${Math.round(crop.y)}`] : [];
+    await execFileAsync(await resolveFfmpeg(), ['-y', '-hide_banner', '-loglevel', 'error', '-ss', at.toFixed(3), '-i', src, '-frames:v', '1', ...vf, file]);
+  }
+  const m = await probe(file);
+  return { file, width: m.width, height: m.height };
+}
+
+async function contactSheet(video: string, duration: number, out: string): Promise<void> {
+  const every = Math.max(0.5, duration / 40);
+  await execFileAsync(await resolveFfmpeg(), [
+    '-y', '-hide_banner', '-loglevel', 'error', '-i', video,
+    '-vf', `fps=1/${every.toFixed(3)},scale=320:-2,tile=8x5:padding=4:color=white`, '-frames:v', '1', out,
+  ]);
+}
+
+async function probe(file: string): Promise<MediaFacts> {
+  if (!fs.existsSync(file)) throw new Error(`Media not found: ${file}`);
+  const { stdout } = await execFileAsync(await resolveFfprobe(), [
+    '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', file,
+  ]);
+  const j = JSON.parse(stdout);
+  return { width: j.streams?.[0]?.width ?? 0, height: j.streams?.[0]?.height ?? 0, duration: Number(j.format?.duration) || 0 };
+}
+
+async function launch(): Promise<Browser> {
+  try {
+    return await chromium.launch({ channel: 'chromium', headless: true });
+  } catch {
+    return chromium.launch({ headless: true });
+  }
+}
+
+function fileUrl(p: string): string {
+  return `${ORIGIN}/file/${encodeURIComponent(p)}`;
+}
+
+function contentType(file: string): string {
+  const ext = path.extname(file).toLowerCase();
+  return ({ '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' } as Record<string, string>)[ext] || 'application/octet-stream';
+}
+
+function readJson(file: string): unknown {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+}
+
+function slug(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'keynote';
+}
+
+function loadDotEnv(fromDir: string): void {
+  let dir = fromDir;
+  for (let i = 0; i < 8; i++) {
+    const file = path.join(dir, '.env');
+    if (fs.existsSync(file)) {
+      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
+        if (m && process.env[m[1]] == null) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+      }
+      return;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return;
+    dir = parent;
+  }
+}

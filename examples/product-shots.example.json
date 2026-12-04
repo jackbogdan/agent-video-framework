@@ -1,0 +1,50 @@
+{
+  "version": "1.0.0",
+  "baseUrl": "http://localhost:3000",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "deviceScaleFactor": 2,
+  "gates": {
+    "minFileBytes": 8000,
+    "minElementWidth": 80,
+    "minElementHeight": 48,
+    "minClipWidth": 240,
+    "minClipHeight": 140
+  },
+  "shots": [
+    {
+      "id": "workspace-overview",
+      "caption": "Focused overview panel with live project status",
+      "route": "/dashboard?demo=1",
+      "target": {
+        "role": "region",
+        "name": "Active Projects"
+      },
+      "paddingRatio": 0.14,
+      "minWidth": 480,
+      "minHeight": 260,
+      "maxViewportWidthRatio": 0.85
+    },
+    {
+      "id": "command-palette",
+      "caption": "Instant keyboard command palette with symbol search",
+      "route": "/dashboard?demo=1",
+      "selector": "[role=\"dialog\"]",
+      "paddingRatio": 0.12,
+      "maxViewportWidthRatio": 0.75,
+      "setup": [
+        {
+          "type": "press",
+          "key": "Meta+k",
+          "readySelector": "[role=\"dialog\"]"
+        },
+        {
+          "type": "type",
+          "text": "deploy"
+        }
+      ]
+    }
+  ]
+}
