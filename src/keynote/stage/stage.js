@@ -463,8 +463,31 @@
     };
   }
 
+  function svgEl(tag, attrs, parent) {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  function parseMetric(str) {
+    const m = /^([^0-9.-]*)(-?\d+(?:\.\d+)?)(.*)$/.exec(String(str || '').trim());
+    if (!m) return null;
+    const dec = m[2].includes('.') ? m[2].split('.')[1].length : 0;
+    return { pre: m[1], target: Number(m[2]), dec, post: m[3] };
+  }
+
+  function formatMetric(meta, frac) {
+    const val = meta.target * clamp(frac, 0, 1);
+    return `${meta.pre}${meta.dec > 0 ? val.toFixed(meta.dec) : Math.round(val)}${meta.post}`;
+  }
+
+  let bentoSeq = 0;
+
   function motionBento(root, s) {
-    flat(root, 'bento');
+    const isDark = s.data.tone === 'dark';
+    flat(root, isDark ? 'bento-dark' : 'bento');
+    if (isDark) root.classList.add('bento-dark');
     const W = film.canvas.width, H = film.canvas.height;
     const cam = el('div', 'pick-cam', root);
     const grid = el('div', 'bento-grid', cam);
@@ -473,35 +496,288 @@
     const cols = areas.length ? areas[0].trim().split(/\s+/).length : 4;
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     grid.style.gridTemplateRows = `repeat(${Math.max(1, areas.length)}, minmax(0, 1fr))`;
+    const themeA = film.theme?.accentA || film.theme?.accent || '#3a7bfd';
+    const themeB = film.theme?.accentB || '#a45cf6';
+    const themeC = film.theme?.accentC || '#10b981';
+    const palette = [
+      [themeA, themeB],
+      [themeB, themeC],
+      [themeC, themeA],
+    ];
     const items = s.data.items || [];
     const tiles = items.map((it, i) => {
       const kind = it.kind || 'text';
       const t = el('div', `bento-tile bento-k-${kind}`, grid);
       if (it.area) t.style.gridArea = it.area;
-      const color = it.color || '#1d1d1f';
-      const o = { t, kind, it, parts: [] };
+      const [fallbackA, fallbackB] = palette[i % palette.length];
+      const color = it.color || fallbackA;
+      const color2 = it.color2 || it.color || fallbackB;
+      t.style.setProperty('--tile-a', color);
+      t.style.setProperty('--tile-b', color2);
+      const o = { t, kind, it, color, color2, parts: [] };
       const icon = s.icons && s.icons[i];
+      const gid = `bg${bentoSeq++}`;
+
       if (kind === 'hero') {
         const vid = s.videos && s.videos[i];
         if (vid) {
           t.classList.add('bento-k-brand');
           o.bg = el('img', 'bento-hero-bg', t); o.vid = vid;
           el('div', 'bento-hero-veil', t);
-        } else t.style.background = `linear-gradient(135deg, ${color}, ${it.color2 || color})`;
+        } else {
+          t.style.background = `linear-gradient(135deg, ${color}, ${color2})`;
+          el('div', 'bento-hero-grid', t);
+          const orbit = svgEl('svg', { class: 'bento-hero-orbit', viewBox: '0 0 420 420' }, t);
+          const defs = svgEl('defs', null, orbit);
+          const rg = svgEl('radialGradient', { id: `${gid}-glow`, cx: '50%', cy: '50%', r: '50%' }, defs);
+          svgEl('stop', { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': '0.26' }, rg);
+          svgEl('stop', { offset: '60%', 'stop-color': '#ffffff', 'stop-opacity': '0.06' }, rg);
+          svgEl('stop', { offset: '100%', 'stop-color': '#ffffff', 'stop-opacity': '0' }, rg);
+          svgEl('circle', { cx: 210, cy: 210, r: 195, fill: `url(#${gid}-glow)` }, orbit);
+          o.rings = [112, 152, 192].map((r, ri) => {
+            const g = svgEl('g', null, orbit);
+            svgEl('circle', {
+              cx: 210, cy: 210, r,
+              fill: 'none',
+              stroke: 'rgba(255,255,255,0.22)',
+              'stroke-width': ri === 1 ? '1.6' : '1.1',
+              'stroke-dasharray': ri === 1 ? '7 7' : ri === 2 ? '2 8' : 'none',
+            }, g);
+            const dot = svgEl('circle', { cx: 210 + r, cy: 210, r: ri === 0 ? 4.5 : 3.5, fill: '#ffffff', opacity: '0.85' }, g);
+            return { g, r, dot, speed: (ri % 2 === 0 ? 1 : -1) * (12 - ri * 3) };
+          });
+        }
         const m = s.imgs && s.imgs[i];
         if (m) { const mk = el('img', 'bento-hero-mark', t); mk.src = m.src; o.parts.push(mk); }
         else if (icon) { const ic = el('div', 'bento-hero-icon', t); maskIcon(ic, icon); o.parts.push(ic); }
+        else if (it.badge) { o.parts.push(el('div', 'bento-hero-emblem', t, it.badge)); }
         o.parts.push(el('div', 'bento-hero-word', t, it.label || ''));
         if (it.sub) o.parts.push(el('div', 'bento-hero-sub', t, it.sub));
+        if (Array.isArray(it.list) && it.list.length) {
+          const tags = el('div', 'bento-hero-tags', t);
+          for (const tag of it.list) el('span', 'bento-hero-tag', tags, tag);
+          o.parts.push(tags);
+        }
+      } else if (kind === 'gauge') {
+        el('div', 'bento-glow', t);
+        const viz = el('div', 'bento-viz bento-viz-gauge', t);
+        const svg = svgEl('svg', { class: 'bento-svg', viewBox: '0 0 240 148' }, viz);
+        const defs = svgEl('defs', null, svg);
+        const lg = svgEl('linearGradient', { id: `${gid}-arc`, x1: '0%', y1: '100%', x2: '100%', y2: '0%' }, defs);
+        svgEl('stop', { offset: '0%', 'stop-color': color }, lg);
+        svgEl('stop', { offset: '100%', 'stop-color': color2 }, lg);
+        const cx = 120, cy = 104, r = 72;
+        const startDeg = 160, sweepDeg = 220;
+        const pt = (deg, rad) => {
+          const a = (deg * Math.PI) / 180;
+          return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad];
+        };
+        const arcPath = (a0, a1, rad) => {
+          const [x0, y0] = pt(a0, rad);
+          const [x1, y1] = pt(a1, rad);
+          const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
+          return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${rad} ${rad} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+        };
+        const ticks = [];
+        const tickCount = 19;
+        for (let k = 0; k < tickCount; k++) {
+          const frac = k / (tickCount - 1);
+          const deg = startDeg + frac * sweepDeg;
+          const [x0, y0] = pt(deg, r + 11);
+          const [x1, y1] = pt(deg, r + (k % 3 === 0 ? 18 : 15));
+          const ln = svgEl('line', {
+            x1: x0.toFixed(1), y1: y0.toFixed(1), x2: x1.toFixed(1), y2: y1.toFixed(1),
+            stroke: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(29,29,31,0.16)',
+            'stroke-width': k % 3 === 0 ? '2.2' : '1.4',
+            'stroke-linecap': 'round',
+          }, svg);
+          ticks.push({ ln, frac });
+        }
+        svgEl('path', {
+          d: arcPath(startDeg, startDeg + sweepDeg, r),
+          fill: 'none',
+          stroke: isDark ? 'rgba(255,255,255,0.11)' : 'rgba(29,29,31,0.1)',
+          'stroke-width': '11',
+          'stroke-linecap': 'round',
+        }, svg);
+        const arcLen = (sweepDeg * Math.PI / 180) * r;
+        const fillArc = svgEl('path', {
+          d: arcPath(startDeg, startDeg + sweepDeg, r),
+          fill: 'none',
+          stroke: `url(#${gid}-arc)`,
+          'stroke-width': '11',
+          'stroke-linecap': 'round',
+          'stroke-dasharray': arcLen.toFixed(2),
+          'stroke-dashoffset': arcLen.toFixed(2),
+        }, svg);
+        const halo = svgEl('circle', { cx: 0, cy: 0, r: 10, fill: color2, opacity: '0.32' }, svg);
+        const tip = svgEl('circle', { cx: 0, cy: 0, r: 5.2, fill: '#ffffff', stroke: color2, 'stroke-width': '2.4' }, svg);
+        const readout = el('div', 'bento-gauge-readout', viz, it.display || it.label || '');
+        const footer = el('div', 'bento-footer', t);
+        const headRow = el('div', 'bento-head-row', footer);
+        el('div', 'bento-head', headRow, it.label || '');
+        if (it.badge) el('span', 'bento-badge', headRow, it.badge);
+        if (it.sub) el('div', 'bento-sub', footer, it.sub);
+        o.gauge = {
+          ticks, fillArc, arcLen, halo, tip, pt, startDeg, sweepDeg, r,
+          targetFrac: clamp(typeof it.value === 'number' ? it.value : 0.82, 0.15, 1),
+          readout,
+          metric: parseMetric(it.display || it.label || ''),
+        };
+      } else if (kind === 'pulse') {
+        el('div', 'bento-glow', t);
+        if (it.badge) {
+          const pill = el('div', 'bento-live-pill', t);
+          o.liveDot = el('span', 'bento-live-dot', pill);
+          el('span', '', pill, it.badge);
+        }
+        const viz = el('div', 'bento-viz bento-viz-pulse', t);
+        const svg = svgEl('svg', { class: 'bento-svg', viewBox: '0 0 280 128' }, viz);
+        const defs = svgEl('defs', null, svg);
+        const lg = svgEl('linearGradient', { id: `${gid}-line`, x1: '0%', y1: '0%', x2: '100%', y2: '0%' }, defs);
+        svgEl('stop', { offset: '0%', 'stop-color': color }, lg);
+        svgEl('stop', { offset: '100%', 'stop-color': color2 }, lg);
+        const ag = svgEl('linearGradient', { id: `${gid}-area`, x1: '0%', y1: '0%', x2: '0%', y2: '100%' }, defs);
+        svgEl('stop', { offset: '0%', 'stop-color': color2, 'stop-opacity': isDark ? '0.32' : '0.24' }, ag);
+        svgEl('stop', { offset: '100%', 'stop-color': color2, 'stop-opacity': '0' }, ag);
+        [30, 62, 94].forEach((y) => {
+          svgEl('line', {
+            x1: 8, y1: y, x2: 272, y2: y,
+            stroke: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(29,29,31,0.07)',
+            'stroke-width': '1',
+            'stroke-dasharray': '4 5',
+          }, svg);
+        });
+        const area = svgEl('path', { fill: `url(#${gid}-area)` }, svg);
+        const trace = svgEl('path', {
+          fill: 'none', stroke: `url(#${gid}-line)`, 'stroke-width': '3.4',
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+        }, svg);
+        const ring = svgEl('circle', { cx: 0, cy: 0, r: 9, fill: 'none', stroke: color2, 'stroke-width': '2', opacity: '0' }, svg);
+        const dot = svgEl('circle', { cx: 0, cy: 0, r: 4.8, fill: '#ffffff', stroke: color2, 'stroke-width': '2.4' }, svg);
+        const footer = el('div', 'bento-footer', t);
+        const metricNode = it.display ? el('div', 'bento-metric', footer, it.display) : null;
+        el('div', 'bento-head', footer, it.label || '');
+        if (it.sub) el('div', 'bento-sub', footer, it.sub);
+        o.pulse = { area, trace, ring, dot, metricNode, metric: parseMetric(it.display || '') };
+      } else if (kind === 'nodes') {
+        el('div', 'bento-glow', t);
+        const viz = el('div', 'bento-viz bento-viz-nodes', t);
+        const svg = svgEl('svg', { class: 'bento-svg', viewBox: '0 0 280 144' }, viz);
+        const cx = 140, cy = 72;
+        [34, 60].forEach((ry, ri) => {
+          svgEl('ellipse', {
+            cx, cy, rx: ry * 1.92, ry,
+            fill: 'none',
+            stroke: isDark ? 'rgba(255,255,255,0.09)' : 'rgba(29,29,31,0.09)',
+            'stroke-width': '1.1',
+            'stroke-dasharray': ri === 1 ? '4 5' : 'none',
+          }, svg);
+        });
+        const count = clamp(typeof it.value === 'number' ? Math.round(it.value) : 18, 4, 24);
+        const innerCount = Math.min(6, Math.max(3, Math.round(count / 3)));
+        const outerCount = Math.max(1, count - innerCount);
+        const pts = [];
+        for (let k = 0; k < innerCount; k++) {
+          const a = (k / innerCount) * Math.PI * 2 - Math.PI / 2;
+          pts.push({ x: cx + Math.cos(a) * 65, y: cy + Math.sin(a) * 34, tier: 0, idx: k });
+        }
+        for (let k = 0; k < outerCount; k++) {
+          const a = ((k + 0.5) / outerCount) * Math.PI * 2 - Math.PI / 2;
+          pts.push({ x: cx + Math.cos(a) * 116, y: cy + Math.sin(a) * 58, tier: 1, idx: innerCount + k });
+        }
+        const edges = pts.map((p) => {
+          const len = Math.hypot(p.x - cx, p.y - cy);
+          const ln = svgEl('line', {
+            x1: cx, y1: cy, x2: p.x.toFixed(1), y2: p.y.toFixed(1),
+            stroke: p.tier === 0 ? color : color2,
+            'stroke-opacity': isDark ? '0.45' : '0.38',
+            'stroke-width': p.tier === 0 ? '1.5' : '1.1',
+            'stroke-dasharray': len.toFixed(1),
+            'stroke-dashoffset': len.toFixed(1),
+          }, svg);
+          return { ln, len, p };
+        });
+        const hubHalo = svgEl('circle', { cx, cy, r: 16, fill: color, opacity: '0.24' }, svg);
+        svgEl('circle', { cx, cy, r: 7.5, fill: '#ffffff', stroke: color, 'stroke-width': '3' }, svg);
+        const dots = pts.map((p) => {
+          const halo = svgEl('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 7.5, fill: p.tier === 0 ? color : color2, opacity: '0' }, svg);
+          const dot = svgEl('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: p.tier === 0 ? 4.2 : 3.4, fill: p.tier === 0 ? color : color2, opacity: '0' }, svg);
+          return { halo, dot, p };
+        });
+        const footer = el('div', 'bento-footer', t);
+        const metricRow = el('div', 'bento-head-row', footer);
+        const metricNode = el('div', 'bento-metric', metricRow, it.display || String(count));
+        if (it.badge) el('span', 'bento-badge', metricRow, it.badge);
+        el('div', 'bento-head', footer, it.label || '');
+        if (it.sub) el('div', 'bento-sub', footer, it.sub);
+        o.nodes = { edges, dots, hubHalo, metricNode, metric: parseMetric(it.display || String(count)) };
+      } else if (kind === 'bars') {
+        el('div', 'bento-glow', t);
+        const viz = el('div', 'bento-viz bento-viz-bars', t);
+        const svg = svgEl('svg', { class: 'bento-svg', viewBox: '0 0 260 124' }, viz);
+        const defs = svgEl('defs', null, svg);
+        const lg = svgEl('linearGradient', { id: `${gid}-bar`, x1: '0%', y1: '100%', x2: '0%', y2: '0%' }, defs);
+        svgEl('stop', { offset: '0%', 'stop-color': color }, lg);
+        svgEl('stop', { offset: '100%', 'stop-color': color2 }, lg);
+        [26, 62, 98].forEach((y) => {
+          svgEl('line', {
+            x1: 12, y1: y, x2: 248, y2: y,
+            stroke: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(29,29,31,0.08)',
+            'stroke-width': '1', 'stroke-dasharray': '4 5',
+          }, svg);
+        });
+        const vals = Array.isArray(it.values) && it.values.length ? it.values : [34, 48, 42, 66, 78, 98];
+        const maxV = Math.max(...vals, 1);
+        const slotW = 224 / vals.length;
+        const barW = Math.min(28, slotW * 0.62);
+        const rects = vals.map((v, bi) => {
+          const x = 18 + bi * slotW + (slotW - barW) / 2;
+          const maxH = 88 * (v / maxV);
+          const isLead = bi === vals.length - 1;
+          const r = svgEl('rect', {
+            x: x.toFixed(1), y: 108, width: barW.toFixed(1), height: 0, rx: 5,
+            fill: isLead ? `url(#${gid}-bar)` : (isDark ? 'rgba(255,255,255,0.22)' : 'rgba(29,29,31,0.16)'),
+          }, svg);
+          return { r, maxH, isLead };
+        });
+        const footer = el('div', 'bento-footer', t);
+        if (it.display) el('div', 'bento-metric', footer, it.display);
+        el('div', 'bento-head', footer, it.label || '');
+        if (it.sub) el('div', 'bento-sub', footer, it.sub);
+        o.bars = rects;
+      } else if (kind === 'flow') {
+        el('div', 'bento-glow', t);
+        const flow = el('div', 'bento-flow', t);
+        const rail = el('div', 'bento-flow-rail', flow);
+        const railFill = el('div', 'bento-flow-rail-fill', rail);
+        const steps = (it.list || ['Verify', 'Canary', 'Cutover']).slice(0, 4).map((name) => {
+          const row = el('div', 'bento-flow-step', flow);
+          const badge = el('div', 'bento-flow-check', row);
+          const svg = svgEl('svg', { viewBox: '0 0 16 16', class: 'bento-check-svg' }, badge);
+          svgEl('path', { d: 'M3.5 8.5 L6.6 11.4 L12.5 4.8', fill: 'none', stroke: '#ffffff', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
+          el('span', 'bento-flow-name', row, name);
+          const state = el('span', 'bento-flow-state', row, 'OK');
+          return { row, badge, state };
+        });
+        const footer = el('div', 'bento-footer', t);
+        const headRow = el('div', 'bento-head-row', footer);
+        el('div', 'bento-head', headRow, it.label || '');
+        if (it.badge) el('span', 'bento-badge', headRow, it.badge);
+        if (it.sub) el('div', 'bento-sub', footer, it.sub);
+        o.flow = { railFill, steps };
       } else if (kind === 'icon') {
+        el('div', 'bento-glow', t);
         const ic = el('div', 'bento-icon', t); if (icon) maskIcon(ic, icon); ic.style.background = color; o.parts.push(ic);
         el('div', 'bento-head', t, it.label || '');
         if (it.sub) el('div', 'bento-sub', t, it.sub);
       } else if (kind === 'chips') {
+        el('div', 'bento-glow', t);
         const row = el('div', 'bento-chips', t);
         for (const c of it.list || []) {
           const chip = el('div', 'bento-chip', row);
           if (icon) { const ci = el('span', 'bento-chip-icon', chip); maskIcon(ci, icon); ci.style.background = color; }
+          else { const dot = el('span', 'bento-chip-dot', chip); dot.style.background = color; }
           el('span', '', chip, c); o.parts.push(chip);
         }
         el('div', 'bento-head', t, it.label || '');
@@ -514,11 +790,12 @@
           const line = el('div', 'bento-mline', box);
           const seq = list.slice(r * 2).concat(list.slice(0, r * 2));
           for (let rep = 0; rep < 3; rep++) for (const n of seq) el('span', 'bento-mword', line, n);
-          line.style.color = r === 1 ? color : '#1d1d1f';
+          line.style.color = r === 1 ? color : (isDark ? 'rgba(245,247,251,0.34)' : '#1d1d1f');
           o.parts.push(line);
         }
         el('div', 'bento-head', t, it.label || '');
       } else if (kind === 'diff') {
+        el('div', 'bento-glow', t);
         const box = el('div', 'bento-diff', t);
         [[0.7, 0], [0.5, 1], [0.84, 1], [0.38, -1], [0.62, 1], [0.46, 0], [0.74, -1], [0.56, 1], [0.9, 1], [0.42, 0], [0.66, 1], [0.3, -1]].forEach(([w, sign]) => {
           const line = el('div', `bento-dline ${sign > 0 ? 'add' : sign < 0 ? 'del' : ''}`, box);
@@ -527,6 +804,7 @@
         el('div', 'bento-head', t, it.label || '');
         if (it.sub) el('div', 'bento-sub', t, it.sub);
       } else if (kind === 'search') {
+        el('div', 'bento-glow', t);
         const field = el('div', 'bento-search', t);
         const ic = el('span', 'bento-search-icon', field); if (icon) maskIcon(ic, icon);
         o.typed = el('span', 'bento-typed', field, '');
@@ -537,8 +815,9 @@
         const im = el('img', 'bento-ui', t); const m = s.imgs && s.imgs[i]; if (m) im.src = m.src; o.parts.push(im);
         el('div', 'bento-head', t, it.label || '');
       } else {
+        el('div', 'bento-glow', t);
         const big = el('div', 'bento-big', t, it.display || it.label || '');
-        big.style.backgroundImage = `linear-gradient(90deg, ${color}, ${it.color2 || color})`;
+        big.style.backgroundImage = `linear-gradient(100deg, ${color}, ${color2})`;
         o.parts.push(big);
         if (it.sub) el('div', 'bento-sub', t, it.sub);
       }
@@ -547,12 +826,14 @@
     let laidOut = false;
     const layoutOnce = () => {
       if (laidOut) return; laidOut = true;
+      const maxFs = Math.round(H * 0.068);
+      const minFs = Math.round(H * 0.032);
       for (const o of tiles) {
         for (const n of o.parts) {
           if (!n.classList || !n.classList.contains('bento-big')) continue;
-          let fs = 78;
+          let fs = maxFs;
           n.style.fontSize = `${fs}px`;
-          while (fs > 36 && n.scrollWidth > n.clientWidth) { fs -= 2; n.style.fontSize = `${fs}px`; }
+          while (fs > minFs && n.scrollWidth > n.clientWidth) { fs -= 2; n.style.fontSize = `${fs}px`; }
         }
       }
       const box = (o) => { const r = o.t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -560,9 +841,9 @@
       const [hx0, hy0] = box(hero);
       const dist = tiles.map((o) => { const [x, y] = box(o); return Math.hypot(x - hx0, y - hy0); });
       const order = tiles.map((_, i) => i).sort((a, b) => dist[a] - dist[b]);
-      order.forEach((i, k) => { tiles[i].at = k === 0 ? -0.2 : 0.05 + k * 0.05; });
+      order.forEach((i, k) => { tiles[i].at = k === 0 ? -0.2 : 0.08 + k * 0.08; });
     };
-    tiles.forEach((o, k) => { o.at = k * 0.05; });
+    tiles.forEach((o, k) => { o.at = k * 0.08; });
     return (lt) => {
       layoutOnce();
       const pending = [];
@@ -570,18 +851,126 @@
         const since = lt - o.at, k = spring(since, 0.5);
         o.t.style.opacity = String(clamp(since / 0.2, 0, 1));
         o.t.style.transform = `scale(${0.92 + 0.08 * k})`;
-        const p = lt - o.at - 0.15;
+        const p = lt - o.at - 0.14;
         if (o.kind === 'hero') {
           if (o.bg) pending.push(setFrame(o.bg, frameUrl(o.vid, clamp(Math.round(lt * o.vid.fps), 0, o.vid.frameCount - 1))));
-          else o.t.style.backgroundPosition = `${50 + 30 * Math.sin(lt * 0.35)}% 50%`;
-          o.parts.forEach((n, j) => { const q = spring(p - j * 0.12, 0.5); n.style.opacity = String(clamp((p - j * 0.12) / 0.2, 0, 1)); n.style.transform = `translateY(${(1 - q) * 24}px) scale(${0.96 + 0.04 * q})`; });
+          else o.t.style.backgroundPosition = `${50 + 28 * Math.sin(lt * 0.45)}% ${50 + 18 * Math.cos(lt * 0.35)}%`;
+          if (o.rings) {
+            o.rings.forEach((rg, ri) => {
+              const deg = lt * rg.speed + ri * 40;
+              const pulse = 1 + 0.025 * Math.sin(lt * 1.4 + ri * 1.1);
+              rg.g.setAttribute('transform', `translate(210 210) rotate(${deg.toFixed(2)}) scale(${pulse.toFixed(4)}) translate(-210 -210)`);
+            });
+          }
+          o.parts.forEach((n, j) => { const q = spring(p - j * 0.11, 0.5); n.style.opacity = String(clamp((p - j * 0.11) / 0.2, 0, 1)); n.style.transform = `translateY(${(1 - q) * 22}px) scale(${0.96 + 0.04 * q})`; });
+        } else if (o.kind === 'gauge' && o.gauge) {
+          const g = o.gauge;
+          const prog = kease(clamp(p / 1.15, 0, 1));
+          const breathe = prog >= 0.99 ? 0.012 * Math.sin((lt - o.at) * 2.1) : 0;
+          const frac = clamp(g.targetFrac * prog + breathe, 0, 1);
+          g.fillArc.setAttribute('stroke-dashoffset', (g.arcLen * (1 - frac)).toFixed(2));
+          const [tx, ty] = g.pt(g.startDeg + frac * g.sweepDeg, g.r);
+          g.tip.setAttribute('cx', tx.toFixed(2));
+          g.tip.setAttribute('cy', ty.toFixed(2));
+          g.halo.setAttribute('cx', tx.toFixed(2));
+          g.halo.setAttribute('cy', ty.toFixed(2));
+          g.halo.setAttribute('r', (9 + 2.5 * Math.sin(lt * 3.5)).toFixed(2));
+          const showTip = clamp(p / 0.25, 0, 1);
+          g.tip.setAttribute('opacity', String(showTip));
+          g.halo.setAttribute('opacity', String(showTip * 0.34));
+          g.ticks.forEach((tk) => {
+            const lit = tk.frac <= frac + 0.01;
+            tk.ln.setAttribute('stroke', lit ? o.color2 : (isDark ? 'rgba(255,255,255,0.16)' : 'rgba(29,29,31,0.16)'));
+          });
+          if (g.metric) g.readout.textContent = formatMetric(g.metric, prog);
+        } else if (o.kind === 'pulse' && o.pulse) {
+          const pl = o.pulse;
+          const reveal = kease(clamp(p / 1.0, 0, 1));
+          const xStart = 12, xEnd = 268;
+          const curEnd = xStart + (xEnd - xStart) * Math.max(0.06, reveal);
+          const phase = lt * 2.4;
+          const steps = 48;
+          const pts = [];
+          for (let si = 0; si <= steps; si++) {
+            const u = si / steps;
+            const x = xStart + (curEnd - xStart) * u;
+            const normX = (x - xStart) / (xEnd - xStart);
+            const swapPeak = Math.exp(-Math.pow((normX - 0.44) / 0.065, 2)) * 46;
+            const dip = -Math.exp(-Math.pow((normX - 0.52) / 0.045, 2)) * 18;
+            const ripple = Math.sin(normX * 14 - phase) * (normX > 0.56 ? 3.5 : 5.5);
+            const base = normX > 0.5 ? 58 : 78;
+            const y = clamp(base - swapPeak - dip + ripple, 16, 108);
+            pts.push([x, y]);
+          }
+          const dLine = pts.map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+          const [lastX, lastY] = pts[pts.length - 1];
+          pl.trace.setAttribute('d', dLine);
+          pl.area.setAttribute('d', `${dLine} L ${lastX.toFixed(1)} 118 L ${xStart} 118 Z`);
+          pl.dot.setAttribute('cx', lastX.toFixed(1));
+          pl.dot.setAttribute('cy', lastY.toFixed(1));
+          pl.dot.setAttribute('opacity', String(clamp(p / 0.2, 0, 1)));
+          const ringCycle = (lt * 0.9) % 1;
+          pl.ring.setAttribute('cx', lastX.toFixed(1));
+          pl.ring.setAttribute('cy', lastY.toFixed(1));
+          pl.ring.setAttribute('r', (5 + ringCycle * 13).toFixed(1));
+          pl.ring.setAttribute('opacity', String((1 - ringCycle) * 0.65 * clamp(p / 0.2, 0, 1)));
+          if (o.liveDot) o.liveDot.style.opacity = String(0.55 + 0.45 * Math.sin(lt * 4.2));
+          if (pl.metricNode && pl.metric) pl.metricNode.textContent = formatMetric(pl.metric, reveal);
+        } else if (o.kind === 'nodes' && o.nodes) {
+          const nd = o.nodes;
+          const totalProg = kease(clamp(p / 1.1, 0, 1));
+          nd.hubHalo.setAttribute('r', (14 + 3.5 * Math.sin(lt * 2.6)).toFixed(2));
+          nd.edges.forEach((e, idx) => {
+            const delay = e.p.tier * 0.24 + (idx % 6) * 0.05;
+            const ep = kease(clamp((p - delay) / 0.55, 0, 1));
+            e.ln.setAttribute('stroke-dashoffset', (e.len * (1 - ep)).toFixed(1));
+          });
+          nd.dots.forEach((d, idx) => {
+            const delay = d.p.tier * 0.24 + (idx % 6) * 0.05 + 0.22;
+            const dp = spring(p - delay, 0.42);
+            const alpha = clamp((p - delay) / 0.16, 0, 1);
+            const pulse = 1 + 0.22 * Math.sin(lt * 2.8 + idx * 0.7);
+            d.dot.setAttribute('opacity', String(alpha));
+            d.dot.setAttribute('r', ((d.p.tier === 0 ? 4.2 : 3.4) * Math.max(0.1, dp)).toFixed(2));
+            d.halo.setAttribute('opacity', String(alpha * 0.26 * pulse));
+            d.halo.setAttribute('r', (7.5 * Math.max(0.1, dp) * pulse).toFixed(2));
+          });
+          if (nd.metricNode && nd.metric) nd.metricNode.textContent = formatMetric(nd.metric, totalProg);
+        } else if (o.kind === 'bars' && o.bars) {
+          o.bars.forEach((b, bi) => {
+            const bp = spring(p - bi * 0.09, 0.55);
+            const h = Math.max(0, b.maxH * bp);
+            b.r.setAttribute('height', h.toFixed(1));
+            b.r.setAttribute('y', (108 - h).toFixed(1));
+          });
+        } else if (o.kind === 'flow' && o.flow) {
+          const fl = o.flow;
+          const n = fl.steps.length;
+          const overall = kease(clamp(p / (0.35 + n * 0.34), 0, 1));
+          fl.railFill.style.height = `${(overall * 100).toFixed(1)}%`;
+          fl.steps.forEach((st, idx) => {
+            const t0 = 0.08 + idx * 0.34;
+            const sp = spring(p - t0, 0.45);
+            const done = clamp((p - t0 - 0.14) / 0.22, 0, 1);
+            st.row.style.opacity = String(clamp((p - t0 + 0.1) / 0.2, 0, 1));
+            st.row.style.transform = `translateX(${(1 - sp) * -18}px)`;
+            st.row.classList.toggle('done', done > 0.5);
+            st.badge.style.transform = `scale(${0.75 + 0.25 * spring(p - t0 - 0.12, 0.38)})`;
+            st.state.style.opacity = String(done);
+          });
         } else if (o.kind === 'icon' || o.kind === 'text' || o.kind === 'ui') {
           const n = o.parts[0]; if (!n) continue;
           const q = spring(p, 0.45);
           n.style.opacity = String(clamp(p / 0.2, 0, 1));
           n.style.transform = o.kind === 'ui' ? `translateY(${(1 - q) * 40}px)` : `scale(${0.7 + 0.3 * q})`;
         } else if (o.kind === 'chips') {
-          o.parts.forEach((n, j) => { const q = spring(p - j * 0.16, 0.45); n.style.opacity = String(clamp((p - j * 0.16) / 0.18, 0, 1)); n.style.transform = `translateX(${(1 - q) * -30}px)`; });
+          const activeIdx = Math.floor(Math.max(0, p - 0.3) * 1.1) % Math.max(1, o.parts.length);
+          o.parts.forEach((n, j) => {
+            const q = spring(p - j * 0.16, 0.45);
+            n.style.opacity = String(clamp((p - j * 0.16) / 0.18, 0, 1));
+            n.style.transform = `translateX(${(1 - q) * -26}px)`;
+            n.classList.toggle('active', p > 0.35 && j === activeIdx);
+          });
         } else if (o.kind === 'marquee') {
           o.parts.forEach((n, j) => { const dir = j % 2 ? 1 : -1; n.style.transform = `translateX(${dir * (lt * 38) - (dir > 0 ? 400 : 0)}px)`; n.style.opacity = String(clamp(p / 0.3, 0, 1)); });
         } else if (o.kind === 'diff') {
@@ -1085,7 +1474,9 @@
     document.documentElement.style.setProperty('--h', `${spec.canvas.height}px`);
     if (spec.theme?.font) document.documentElement.style.setProperty('--font', spec.theme.font);
     if (spec.theme?.ink) document.documentElement.style.setProperty('--ink', spec.theme.ink);
-    if (spec.theme?.accent) document.documentElement.style.setProperty('--accent-a', spec.theme.accent);
+    if (spec.theme?.accent || spec.theme?.accentA) document.documentElement.style.setProperty('--accent-a', spec.theme.accentA || spec.theme.accent);
+    if (spec.theme?.accentB) document.documentElement.style.setProperty('--accent-b', spec.theme.accentB);
+    if (spec.theme?.accentC) document.documentElement.style.setProperty('--accent-c', spec.theme.accentC);
     if (spec.theme?.display) {
       document.documentElement.style.setProperty('--display', spec.theme.display);
       document.documentElement.style.setProperty('--display-weight', String(spec.theme.displayWeight ?? spec.theme.fonts?.[0]?.weight ?? 500));

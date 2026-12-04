@@ -268,9 +268,11 @@ A flow is `{ theme, root, css, setup, start, park, flow(d) }`; the project passe
 ## 4. Motion graphics
 
 `craft.md` has the idea → motion table. Breadth: `category` + `bleed: true` with real logos,
-most recognizable nearest the number. Bento: light field, mixed sizes (`areas`), one motion and
-colour per tile; the hero tile is the brand backdrop (a recorded brand plate as `video`, the
-real app icon as `img`), never a stock glyph. Big gradient words auto-fit their tile.
+most recognizable nearest the number. Bento: match the product's polarity (`tone: "dark"` or
+`"light"`), mixed sizes (`areas`), and **visualize every box with a distinct animated graphic
+and brand color** (`hero` with brand plate/emblem + orbital motion, `gauge`, `pulse`, `nodes`,
+`bars`, `flow`, `chips`, `diff`, `search`, `ui`, or real product SVG `icon`s) — never fill a
+bento with plain text-only stat cards. Big gradient words auto-fit their tile.
 
 ## 5. Render, time, validate, review
 

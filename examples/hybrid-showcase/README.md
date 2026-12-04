@@ -31,7 +31,7 @@ Outputs are written under `examples/hybrid-showcase/out/film/`:
 The included styling is a **starting baseline** — adapt it to match the repository you are
 recording:
 - **Brand palette & typography**: set `"theme": { "accentA", "accentB", "accentC", "font", "display" }` in `film.json` from the target repo's CSS variables or Tailwind config.
-- **Backdrop polarity**: pick per-act/per-shot `backdrop` (`night`, `graphite`, `paper`, `mist`, `dawn`, `mint`, `lilac`, `sky`) to complement your app's light or dark UI.
+- **Backdrop & bento polarity**: pick per-act/per-shot `backdrop` (`night`, `graphite`, `paper`, `mist`, `dawn`, `mint`, `lilac`, `sky`) and bento `tone` (`dark` or `light`) to complement your app's UI, and visualize every bento box with a distinct animated kind (`hero`, `gauge`, `pulse`, `nodes`, `bars`, `flow`, `chips`, `diff`, `search`, `ui`) rather than plain text-only tiles.
 - **Subtitle theme**: defaults to an un-outlined dark translucent box (`rgba(0,0,0,0.78)`) with thin white text, up to 2 balanced lines, and logical sentence/clause splits. Override via `--subtitle-theme` or `subtitleTheme` (`preset`, `backgroundColor`, `backgroundOpacity`, `textColor`, `fontFamily`, `fontSize`, `bold`, `borderRadius`).
 
 ## How it works

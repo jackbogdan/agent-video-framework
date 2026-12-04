@@ -122,8 +122,10 @@ export interface MotionShot extends ShotBase {
     icon?: string;
     img?: string;
     area?: string;
-    kind?: 'hero' | 'icon' | 'chips' | 'marquee' | 'text' | 'diff' | 'search' | 'ui';
+    kind?: 'hero' | 'icon' | 'chips' | 'marquee' | 'text' | 'diff' | 'search' | 'ui' | 'gauge' | 'pulse' | 'nodes' | 'bars' | 'flow';
     list?: string[];
+    values?: number[];
+    badge?: string;
     color2?: string;
     video?: string;
     sel?: string;
@@ -274,6 +276,9 @@ export interface Film {
     fonts?: Array<{ family: string; src: string; weight?: number; style?: string }>;
     ink?: string;
     accent?: string;
+    accentA?: string;
+    accentB?: string;
+    accentC?: string;
   };
   voice?: {
     voiceId?: string;
@@ -385,6 +390,12 @@ export function validateFilm(raw: unknown): { ok: boolean; issues: FilmIssue[] }
       if (shot.type === 'words' && shot.phrases.some(p => wordCount(p) > 4)) style(`${sp}.phrases`, 'kinetic phrases work at ≤4 words each');
       if (shot.type === 'stage' && shot.wall) {
         if (!(WALL_TYPES as readonly string[]).includes(shot.wall.type)) err(`${sp}.wall.type`, `a video wall cannot show "${shot.wall.type}"`);
+      }
+      if (shot.type === 'motion' && shot.template === 'bento') {
+        const plainTextTiles = shot.items.filter(it => (!it.kind || it.kind === 'text') && !it.icon && !it.img && !it.video);
+        if (plainTextTiles.length >= 2) {
+          style(`${sp}.items`, 'bento has multiple plain text tiles; visualize each box with animated on-brand kinds (gauge, pulse, nodes, bars, flow, chips, diff, search, marquee, ui, icon)');
+        }
       }
       if (shot.type === 'demo') {
         if (shot.say) style(`${sp}.say`, 'demos narrate live: move the line into beats anchored to what happens on screen');

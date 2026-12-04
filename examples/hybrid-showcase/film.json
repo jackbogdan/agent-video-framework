@@ -15,7 +15,7 @@
       "id": "open",
       "kind": "open",
       "backdrop": "night",
-      "script": "{title} Meet PulseDeploy two point five. {words} Real deployments, zero downtime, and instant rollback.",
+      "script": "{title} Meet PulseDeploy 2.5. {words} Real deployments, zero downtime, and instant rollback.",
       "shots": [
         {
           "id": "title",
@@ -40,7 +40,7 @@
       "id": "deploy",
       "kind": "chapter",
       "backdrop": "mist",
-      "script": "{deploy_title} Shipping a release takes one click. {deploy_screen} Open the release dialog, enter a version, and deploy straight to all eighteen edge regions. {deploy_lift} Every region verifies the cutover automatically in under three seconds.",
+      "script": "{deploy_title} Shipping a release takes one click. {deploy_screen} Open the release dialog, enter a version, and deploy straight to all 18 edge regions. {deploy_lift} Every region verifies the cutover automatically in under 3 seconds.",
       "shots": [
         {
           "id": "deploy_title",
@@ -115,14 +115,14 @@
           "tone": "dark",
           "areas": [
             "hero hero deploy rollback",
-            "hero hero chips  regions"
+            "hero hero safety regions"
           ],
           "items": [
-            { "area": "hero", "kind": "hero", "label": "PulseDeploy", "sub": "Edge release engine", "color": "#2563EB", "color2": "#7C3AED" },
-            { "area": "deploy", "kind": "text", "label": "2.8s", "sub": "Cold deploy" },
-            { "area": "rollback", "kind": "text", "label": "0.8s", "sub": "Rollback" },
-            { "area": "chips", "kind": "chips", "label": "Safety", "list": ["Probes", "Canary", "Audit"] },
-            { "area": "regions", "kind": "text", "label": "18", "sub": "Global edge regions" }
+            { "area": "hero", "kind": "hero", "badge": "P", "label": "PulseDeploy", "sub": "Edge release engine", "list": ["v2.5", "Zero Downtime"], "color": "#2563EB", "color2": "#7C3AED" },
+            { "area": "deploy", "kind": "gauge", "display": "2.8s", "value": 0.84, "label": "Cold deploy", "sub": "Verified cutover", "badge": "-64% vs v1", "color": "#3B82F6", "color2": "#06B6D4" },
+            { "area": "rollback", "kind": "pulse", "display": "0.8s", "label": "Instant rollback", "sub": "Atomic pointer swap", "badge": "0ms drop", "color": "#8B5CF6", "color2": "#10B981" },
+            { "area": "safety", "kind": "flow", "label": "Safety checks", "sub": "Automated gates", "badge": "3/3 Pass", "list": ["Health probes", "Canary verify", "Audit trail"], "color": "#10B981", "color2": "#34D399" },
+            { "area": "regions", "kind": "nodes", "value": 18, "display": "18", "label": "Edge regions", "sub": "Synced worldwide", "badge": "99.99%", "color": "#3B82F6", "color2": "#8B5CF6" }
           ]
         },
         {
@@ -135,7 +135,7 @@
       "id": "close",
       "kind": "close",
       "backdrop": "night",
-      "script": "{endcard} PulseDeploy two point five is ready for your team today.",
+      "script": "{endcard} PulseDeploy 2.5 is ready for your team today.",
       "shots": [
         {
           "id": "endcard",

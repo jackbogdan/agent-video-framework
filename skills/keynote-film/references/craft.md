@@ -34,7 +34,7 @@ claim, explains a spatial relationship, or points attention at one thing.
 | "Choose a level" | The product's own glyphs, large; a focus ring moves on each name | Permission modes |
 | "So many" | The number settles once; logos/names fill around it, most recognizable nearest; past the frame edges | 300+ plugins |
 | "Here's the data" | Bars build once, or the chart is final and the camera moves; never both | Plugins by category |
-| "And so much more" | Apple bento: mixed sizes, one idea, motion and colour per tile, the brand as the hero | Minor features |
+| "And so much more" | On-brand animated bento: match product polarity (`tone: dark\|light`), mixed sizes, a distinct animated visualization (`hero`, `gauge`, `pulse`, `nodes`, `bars`, `flow`, `chips`, `diff`, `search`, `ui`) and brand color per tile — never bare text-only boxes | Feature & architecture summary |
 
 Rules: one motion idea per section. Text never re-animates or scales continuously; a drift
 moves the layer, not the type. Motion settles without bounce; handoffs 0.6–0.8 s on the keynote

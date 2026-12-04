@@ -467,4 +467,44 @@ describe('scripted acts (one continuous take)', () => {
     expect(cursorAt(keys, 2.9)!.opacity).toBe(1);
     expect(cursorAt(keys, 3.4)!.opacity).toBe(0);
   });
+
+  it('flags plain text-only bento grids as a style issue and accepts animated kinds', () => {
+    const plain = film([
+      { type: 'title', text: 'Arch', tone: 'section' },
+      {
+        type: 'motion',
+        template: 'bento',
+        tone: 'dark',
+        areas: ['a b', 'c d'],
+        items: [
+          { area: 'a', kind: 'hero', label: 'Brand' },
+          { area: 'b', kind: 'text', label: '2.8s' },
+          { area: 'c', kind: 'text', label: '0.8s' },
+          { area: 'd', kind: 'text', label: '18' },
+        ],
+      },
+    ]);
+    const plainRes = validateFilm(plain);
+    expect(plainRes.ok).toBe(true);
+    expect(plainRes.issues.some(i => i.level === 'style' && i.message.includes('plain text tiles'))).toBe(true);
+
+    const rich = film([
+      { type: 'title', text: 'Arch', tone: 'section' },
+      {
+        type: 'motion',
+        template: 'bento',
+        tone: 'dark',
+        areas: ['a b', 'c d'],
+        items: [
+          { area: 'a', kind: 'hero', badge: 'P', label: 'Brand' },
+          { area: 'b', kind: 'gauge', display: '2.8s', value: 0.84, label: 'Deploy' },
+          { area: 'c', kind: 'pulse', display: '0.8s', label: 'Rollback' },
+          { area: 'd', kind: 'nodes', value: 18, display: '18', label: 'Regions' },
+        ],
+      },
+    ]);
+    const richRes = validateFilm(rich);
+    expect(richRes.ok).toBe(true);
+    expect(richRes.issues.some(i => i.message.includes('plain text tiles'))).toBe(false);
+  });
 });
