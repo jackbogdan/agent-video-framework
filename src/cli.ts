@@ -56,7 +56,7 @@ Usage:
   avf screenshot <url> <out.png> [--target <name-or-json>] [--selector <css>] [--wait-for <css>] [--padding <ratio>] [--min-width <px>] [--min-height <px>] [--max-width-ratio <r>] [--full-page]
   avf surfaces --map <surface-map.json> --url <baseUrl> [--region <id>]... [--ready <selector>] [--query k=v]... [--json] [--out <report.json>]
   avf keynote <film.json> --lint
-  avf keynote <film.json> <outputDir> [--narrate] [--preview] [--still <seconds>] [--stills a,b,c] [--software] [--cache-dir <dir>]
+  avf keynote <film.json> <outputDir> [--narrate] [--subtitles | --no-subtitles] [--subtitle-theme dark|light|brand|bold|minimal] [--preview] [--still <seconds>] [--stills a,b,c] [--software] [--cache-dir <dir>]
   avf mcp`);
 }
 
@@ -272,10 +272,10 @@ async function main() {
     }
 
     case 'keynote': {
-      const flags = parseArgs(rest, new Set(['cache-dir', 'still', 'stills']));
+      const flags = parseArgs(rest, new Set(['cache-dir', 'still', 'stills', 'subtitle-theme']));
       const [filmPath, outputDir] = flags.positional;
       if (!filmPath || (!outputDir && !flags.bools.has('lint'))) {
-        console.error('Usage: avf keynote <film.json> <outputDir> [--narrate] [--preview] [--still <seconds>] [--stills a,b,c] [--software] | keynote <film.json> --lint');
+        console.error('Usage: avf keynote <film.json> <outputDir> [--narrate] [--subtitles | --no-subtitles] [--subtitle-theme dark|light|brand|bold|minimal] [--preview] [--still <seconds>] [--stills a,b,c] [--software] | keynote <film.json> --lint');
         process.exit(1);
       }
       if (flags.bools.has('lint')) {
@@ -285,8 +285,15 @@ async function main() {
         process.exit(ok ? 0 : 1);
       }
       const still = flags.values.get('still')?.[0];
+      const subtitlesFlag = flags.bools.has('no-subtitles')
+        ? false
+        : flags.bools.has('subtitles')
+          ? true
+          : undefined;
       const result = await renderKeynote(path.resolve(filmPath), path.resolve(outputDir), {
         narrate: flags.bools.has('narrate'),
+        subtitles: subtitlesFlag,
+        subtitleTheme: flags.values.get('subtitle-theme')?.[0] as any,
         preview: flags.bools.has('preview'),
         still: still != null ? Number(still) : undefined,
         stills: flags.values.get('stills')?.[0]?.split(',').map(Number).filter(Number.isFinite),

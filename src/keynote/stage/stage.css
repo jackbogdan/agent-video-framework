@@ -122,14 +122,27 @@ html, body {
   width: 26px;
   height: 26px;
   transform-origin: 3px 2px;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+  z-index: 4;
+}
+.click-ripple {
+  position: absolute;
+  display: none;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2.5px solid rgba(59, 130, 246, 0.95);
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.28) 0%, rgba(59, 130, 246, 0.05) 70%, transparent 100%);
+  box-shadow: 0 0 14px rgba(59, 130, 246, 0.4);
+  pointer-events: none;
+  z-index: 3;
 }
 
 /* ── Lift ───────────────────────────────────────────────────────────────── */
 .lift-img {
   position: absolute;
   left: 50%;
-  top: 46%;
+  top: 43%;
   border-radius: calc(var(--h) * 0.018);
   box-shadow: 0 calc(var(--h) * 0.04) calc(var(--h) * 0.12) rgba(20, 20, 50, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.05);
 }
@@ -137,9 +150,9 @@ html, body {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 9%;
+  bottom: 16%;
   text-align: center;
-  font-size: calc(var(--h) * 0.042);
+  font-size: calc(var(--h) * 0.04);
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -191,7 +204,7 @@ html, body {
 .recap-item .scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.62) 100%); }
 .recap-item .claim {
   font-family: var(--display);
-  font-synthesis: none; position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; color: #fff; font-size: calc(var(--h) * 0.06); font-weight: 700; letter-spacing: -0.03em; padding: 0 10%; }
+  font-synthesis: none; position: absolute; left: 0; right: 0; bottom: 16%; text-align: center; color: #fff; font-size: calc(var(--h) * 0.056); font-weight: 700; letter-spacing: -0.03em; padding: 0 10%; }
 
 /* ── Stage: a presentation space with an LED video wall ─────────────────── */
 .shot, .stage-screen-inner { color: var(--ink); }
@@ -382,7 +395,7 @@ html, body {
 
 /* Apple bento: light field, white tiles of different sizes, one idea and one motion each */
 .flat-bento { background: #f5f5f7; }
-.bento-grid { position: absolute; left: calc(var(--h) * 0.059); top: calc(var(--h) * 0.052); right: calc(var(--h) * 0.059); bottom: calc(var(--h) * 0.052); display: grid; gap: calc(var(--h) * 0.02); }
+.bento-grid { position: absolute; left: calc(var(--h) * 0.059); top: calc(var(--h) * 0.048); right: calc(var(--h) * 0.059); bottom: calc(var(--h) * 0.13); display: grid; gap: calc(var(--h) * 0.02); }
 .bento-tile { position: relative; overflow: hidden; border-radius: calc(var(--h) * 0.031); background: #fff; padding: calc(var(--h) * 0.028) calc(var(--h) * 0.031); box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; opacity: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
 .bento-head { font-family: var(--display); font-weight: 600; font-size: calc(var(--h) * 0.03); line-height: 1.12; color: #1d1d1f; letter-spacing: -0.01em; }
 .bento-sub { font-family: var(--font); font-size: calc(var(--h) * 0.019); line-height: 1.3; color: #6e6e73; margin-top: calc(var(--h) * 0.007); }

@@ -67,6 +67,7 @@ async function main() {
     const rendered = await renderKeynote(filmPath, FILM_OUT, {
       preview,
       narrate,
+      subtitles: !args.has('--no-subtitles'),
       log: (line) => console.log(`  ${line}`),
     });
     if (rendered.status !== 'done') {

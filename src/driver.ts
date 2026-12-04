@@ -16,6 +16,10 @@ export interface PositionEntry {
   actionIndex: number;
   x: number;
   y: number;
+  targetX?: number;
+  targetY?: number;
+  targetW?: number;
+  targetH?: number;
 }
 
 export interface PageStateEntry {

@@ -142,13 +142,16 @@
     Object.assign(win.style, { left: `${s.window.x}px`, top: `${s.window.y}px`, width: `${s.window.w}px`, height: `${s.window.h}px` });
     const img = el('img', 'frame', win);
     const scale = s.window.w / s.media.width;
-    const cursorScale = scale * (s.media.width > 2000 ? 2 : 1) * 0.85;
+    const cursorSize = Math.max(24, Math.round(s.window.w * 0.036));
+    const cursorScale = cursorSize / 26;
     let cursor = null;
+    let ripple = null;
     if (s.hasCursor) {
+      ripple = el('div', 'click-ripple', win);
       cursor = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       cursor.setAttribute('viewBox', '0 0 26 26');
       cursor.setAttribute('class', 'cursor');
-      cursor.innerHTML = '<path d="M3 2 L3 21 L8.2 16.4 L11.6 24 L15 22.5 L11.7 15 L18.6 15 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>';
+      cursor.innerHTML = '<path d="M3 2 L3 21 L8.2 16.4 L11.6 24 L15 22.5 L11.7 15 L18.6 15 Z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>';
       win.appendChild(cursor);
     }
     return (lt, layer) => {
@@ -164,9 +167,26 @@
         cursor.style.display = 'block';
         cursor.style.left = `${k.x * scale - 3}px`;
         cursor.style.top = `${k.y * scale - 2}px`;
-        cursor.style.transform = `scale(${(1 - 0.14 * k.pressed) * cursorScale})`;
+        cursor.style.transform = `scale(${(1 - 0.12 * k.pressed) * cursorScale})`;
+        if (ripple) {
+          const rp = k.ripple || 0;
+          if (rp > 0 && rp < 1) {
+            const easeOut = 1 - Math.pow(1 - rp, 3);
+            const alpha = Math.pow(1 - rp, 2.2) * 0.78;
+            const d = cursorSize * (0.65 + easeOut * 1.9);
+            ripple.style.display = 'block';
+            ripple.style.left = `${k.x * scale}px`;
+            ripple.style.top = `${k.y * scale}px`;
+            ripple.style.width = `${d}px`;
+            ripple.style.height = `${d}px`;
+            ripple.style.opacity = String(alpha);
+          } else {
+            ripple.style.display = 'none';
+          }
+        }
       } else if (cursor) {
         cursor.style.display = 'none';
+        if (ripple) ripple.style.display = 'none';
       }
       const f = clamp(Math.round(layer.sourceTime * s.media.fps) - Math.round((s.data.from || 0) * s.media.fps), 0, s.media.frameCount - 1);
       return setFrame(img, frameUrl(s.media, f));

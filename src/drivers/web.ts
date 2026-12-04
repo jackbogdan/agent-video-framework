@@ -20,7 +20,7 @@ import type { SegmentBoundary } from '../timeline.js';
 type Page = any;
 type Locator = any;
 
-const RECORDER_VERSION = 5;
+const RECORDER_VERSION = 6;
 
 interface RecordingMeta {
   boundaries: SegmentBoundary[];
@@ -264,7 +264,14 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
         const box = await loc.boundingBox();
         if (box) {
           point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
-          ctx.positions.push({ actionIndex, ...point });
+          ctx.positions.push({
+            actionIndex,
+            ...point,
+            targetX: Math.round(box.x),
+            targetY: Math.round(box.y),
+            targetW: Math.round(box.width),
+            targetH: Math.round(box.height),
+          });
         }
       } catch {}
       log(`  [${ctx.segmentIndex}.${actionIndex}] click -> ${targetDescription(action.target)}`);
@@ -314,12 +321,32 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
       if (action.target) {
         const loc = await resolveSelector(ctx, action, actionIndex);
         if (!loc) break;
+        try {
+          const box = await loc.boundingBox();
+          if (box) {
+            const point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+            ctx.positions.push({
+              actionIndex,
+              ...point,
+              targetX: Math.round(box.x),
+              targetY: Math.round(box.y),
+              targetW: Math.round(box.width),
+              targetH: Math.round(box.height),
+            });
+            await movePointer(page, point.x, point.y, action.cursorDuration ?? 0.3);
+            pointerArriveTime = ctx.now();
+          }
+        } catch {}
         const editable = await loc.evaluate((node: HTMLElement) => node.isContentEditable).catch(() => false);
         if (editable) {
           await loc.click();
+          triggerTime = ctx.now();
           await page.keyboard.type(text, { delay: 35 });
         } else {
-          await loc.fill(text);
+          await loc.click();
+          triggerTime = ctx.now();
+          await loc.fill('');
+          await page.keyboard.type(text, { delay: 35 });
         }
       } else {
         await page.keyboard.type(text, { delay: 35 });

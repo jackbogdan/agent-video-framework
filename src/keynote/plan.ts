@@ -395,9 +395,9 @@ export function windowRect(canvas: Canvas, media: MediaFacts, fill = 0.8): Rect 
 const WIDE: CameraState = { z: 1, cx: 0, cy: 0 };
 const MAX_ZOOM = 1.8;
 const DEMO_MAX_ZOOM = 1.35;
-const MIN_FOCUS = 0.5;
+const MIN_FOCUS = 0.45;
 const ESTABLISH = 1.2;
-const MIN_KEY_GAP = 1.8;
+const MIN_KEY_GAP = 1.2;
 
 export function focusState(canvas: Canvas, win: Rect, media: MediaFacts, focus: Rect | 'wide' | 'full', maxZoom = MAX_ZOOM, minZoom = 1): CameraState {
   const center = { z: 1, cx: canvas.width / 2, cy: canvas.height / 2 };
@@ -432,6 +432,20 @@ export function clampCamera(canvas: Canvas, win: Rect, state: CameraState): Came
   };
 }
 
+function targetBoxOf(p: TelemetryPosition, media: MediaFacts): Rect {
+  if (p.targetW && p.targetH) {
+    return { x: p.targetX!, y: p.targetY!, w: p.targetW, h: p.targetH };
+  }
+  const w = Math.min(320, media.width * 0.24);
+  const h = Math.min(180, media.height * 0.22);
+  return {
+    x: clamp(p.x - w / 2, 0, Math.max(0, media.width - w)),
+    y: clamp(p.y - h / 2, 0, Math.max(0, media.height - h)),
+    w,
+    h,
+  };
+}
+
 function resolveCamera(
   spec: 'auto' | 'wide' | 'full' | CameraKey[],
   canvas: Canvas,
@@ -454,20 +468,29 @@ function resolveCamera(
   const from = planned.source?.from ?? 0;
   const byIndex = new Map(telemetry.timings.map(t => [t.actionIndex, t]));
   const targets = telemetry.positions
-    .filter(p => p.targetW && p.targetH)
     .map(p => ({ p, timing: byIndex.get(p.actionIndex) }))
     .filter(x => x.timing)
     .sort((a, b) => a.timing!.startTime - b.timing!.startTime);
   for (const { p, timing } of targets) {
     const land = (timing!.pointerArriveTime ?? timing!.startTime + 0.45) - from;
     const last = keys[keys.length - 1];
-    const box = { x: p.targetX!, y: p.targetY!, w: p.targetW!, h: p.targetH! };
-    if (last.state.z > 1.001 && insideView(canvas, win, media, last.state, box, 0.7)) continue;
-    const at = Math.max(last.at + (keys.length > 1 ? MIN_KEY_GAP : 0), land - 1.0, ESTABLISH);
+    const box = targetBoxOf(p, media);
+    if (last.state.z > 1.001 && insideView(canvas, win, media, last.state, box, 0.65)) continue;
+    const at = Math.max(last.at + (keys.length > 1 ? MIN_KEY_GAP : 0), land - 0.85, ESTABLISH);
     if (at > planned.duration - 0.8) break;
-    const key = mk(at, box, 1.2);
+    const key = mk(at, box, 0.95);
     if (Math.abs(key.state.z - last.state.z) < 0.05 && Math.hypot(key.state.cx - last.state.cx, key.state.cy - last.state.cy) < 40) continue;
     keys.push(key);
+  }
+  const lastActionEnd = targets.length
+    ? (targets[targets.length - 1].timing!.endTime - from)
+    : 0;
+  const lastKey = keys[keys.length - 1];
+  if (keys.length > 1 && lastKey.state.z > 1.05 && planned.duration - lastActionEnd >= 0.9) {
+    const pullAt = Math.max(lastKey.at + lastKey.ease + 0.35, lastActionEnd + 0.25);
+    if (pullAt < planned.duration - 0.5) {
+      keys.push(mk(pullAt, 'wide', 0.95));
+    }
   }
   return keys;
 }
@@ -513,7 +536,12 @@ export function cursorPath(telemetry: Telemetry, from = 0): CursorKey[] {
     .sort((a, b) => a.timing!.startTime - b.timing!.startTime);
   if (moves.length === 0) return [];
   const first = moves[0].p;
-  const keys: CursorKey[] = [{ t: 0, arrive: 0, x: first.x + 160, y: first.y + 110 }];
+  const keys: CursorKey[] = [{
+    t: 0,
+    arrive: 0,
+    x: Math.max(80, first.x - 180),
+    y: Math.max(80, first.y + 120),
+  }];
   for (const { p, timing } of moves) {
     const arrive = (timing!.pointerArriveTime ?? timing!.startTime + 0.45) - from;
     const t = Math.max(keys[keys.length - 1].arrive, Math.min(timing!.startTime - from, arrive - 0.2));
@@ -522,17 +550,20 @@ export function cursorPath(telemetry: Telemetry, from = 0): CursorKey[] {
       arrive: round3(arrive),
       x: p.x,
       y: p.y,
-      press: timing!.actionType === 'click' ? round3((timing!.triggerTime ?? arrive) - from) : undefined,
+      press: (timing!.actionType === 'click' || timing!.actionType === 'type')
+        ? round3((timing!.triggerTime ?? arrive) - from)
+        : undefined,
     });
   }
   return keys;
 }
 
-export function cursorAt(keys: CursorKey[], t: number): { x: number; y: number; pressed: number } | null {
+export function cursorAt(keys: CursorKey[], t: number): { x: number; y: number; pressed: number; ripple: number } | null {
   if (keys.length === 0) return null;
   let x = keys[0].x;
   let y = keys[0].y;
   let pressed = 0;
+  let ripple = 0;
   for (let i = 1; i < keys.length; i++) {
     const k = keys[i];
     if (t >= k.t) {
@@ -543,10 +574,11 @@ export function cursorAt(keys: CursorKey[], t: number): { x: number; y: number; 
     }
     if (k.press != null) {
       const d = t - k.press;
-      if (d > -0.08 && d < 0.22) pressed = Math.max(pressed, d < 0 ? (d + 0.08) / 0.08 : 1 - d / 0.22);
+      if (d > -0.06 && d < 0.22) pressed = Math.max(pressed, d < 0 ? (d + 0.06) / 0.06 : 1 - d / 0.22);
+      if (d >= 0 && d < 0.48) ripple = Math.max(ripple, d / 0.48);
     }
   }
-  return { x, y, pressed: round3(pressed) };
+  return { x, y, pressed: round3(pressed), ripple: round3(ripple) };
 }
 
 export interface LayerState {
@@ -558,7 +590,7 @@ export interface LayerState {
   dy: number;
   sourceTime?: number;
   camera?: CameraState;
-  cursor?: { x: number; y: number; pressed: number } | null;
+  cursor?: { x: number; y: number; pressed: number; ripple: number } | null;
 }
 
 export function frameAt(plan: FilmPlan, t: number): LayerState[] {

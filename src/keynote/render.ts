@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { chromium, type Browser } from 'playwright';
 import { ContentCache, hashObject } from '../cache.js';
-import { buildCues, buildVtt, detectEncoder, encoderArgs } from '../compositor.js';
+import { buildCues, buildVtt, detectEncoder, encoderArgs, renderCaptionOverlays, type CaptionCue, type CaptionOverlayItem } from '../compositor.js';
+import type { SubtitlePreset, SubtitleThemeConfig } from '../schema.js';
 import { resolveFfmpeg, resolveFfprobe } from '../ffmpeg-path.js';
 import type { Timeline } from '../timeline.js';
 import type { NarrationManifest } from '../tts.js';
 import { voiceLines, type VoicedLine } from './voice.js';
-import { validateFilm, type Film, type FilmIssue, type PresenterPlate, type Rect, type Shot } from './film.js';
+import { parseScript, validateFilm, type Film, type FilmIssue, type PresenterPlate, type Rect, type Shot } from './film.js';
 import { actKey, flattenShots, frameAt, MACRO_BEAT, motionSamples, musicEnvelopeExpr, musicWindows, narrationLines, planFilm, takeFromAlignment, type ActTake, type FilmPlan, type MediaFacts, type PlannedShot, type Telemetry } from './plan.js';
 import { renderBed, writeWav } from './music.js';
 
@@ -21,6 +22,8 @@ const DEFAULT_VOICE = 'P4DhdyNCB4Nl6MA0sL45';
 
 export interface KeynoteOptions {
   narrate?: boolean;
+  subtitles?: boolean;
+  subtitleTheme?: SubtitlePreset | SubtitleThemeConfig;
   preview?: boolean;
   still?: number;
   stills?: number[];
@@ -431,20 +434,35 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
     music.envelope = musicEnvelopeExpr(musicWindows(film, plan));
     if (film.music?.gainDb == null) music.gainDb = -8;
   }
-  await mix(videoOnly, plan, placed, clipsDir, music, output);
-
-  let captions: string | undefined;
+  let cues: CaptionCue[] = [];
   if (placed.length) {
     const manifest: NarrationManifest = {
       voiceId: '', modelId: '', segmentGap: 0,
       clips: placed.map((p, i) => ({ index: i, text: p.line.text, duration: p.line.duration, file: p.line.file, timing: 'during' as const, alignment: p.line.alignment })),
     };
     const timeline: Timeline = { segments: [], audio: placed.map((p, i) => ({ clipIndex: i, file: p.line.file, at: p.at, duration: p.line.duration })), totalDuration: plan.duration };
-    const cues = buildCues(timeline, manifest);
-    if (cues.length) {
-      captions = `${outBase}.vtt`;
-      fs.writeFileSync(captions, buildVtt(cues));
+    cues = buildCues(timeline, manifest);
+  } else if (opts.subtitles) {
+    cues = buildScriptCues(film, plan);
+  }
+
+  let captions: string | undefined;
+  if (cues.length) {
+    captions = `${outBase}.vtt`;
+    fs.writeFileSync(captions, buildVtt(cues));
+  }
+
+  const wantSubtitles = (opts.subtitles ?? Boolean(opts.narrate)) && cues.length > 0;
+  const subTmpDir = `${outBase}.caption-cards`;
+  let subtitleOverlays: { items: CaptionOverlayItem[]; marginBottom: number } | undefined;
+  try {
+    if (wantSubtitles) {
+      subtitleOverlays = await renderCaptionOverlays(cues, 'subtitles', subTmpDir, plan.canvas, opts.subtitleTheme);
     }
+    const encoder = await detectEncoder(opts.forceSoftware);
+    await mix(videoOnly, plan, placed, clipsDir, music, output, subtitleOverlays, encoder);
+  } finally {
+    fs.rmSync(subTmpDir, { recursive: true, force: true });
   }
   const sheet = `${outBase}.sheet.jpg`;
   await contactSheet(output, plan.duration, sheet);
@@ -455,6 +473,70 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   return { status: 'done', issues, output, sheet, captions, plan, stages };
 }
 
+function splitCaptionChunks(text: string, maxWords = 9): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return words.length ? [words.join(' ')] : [];
+  const chunks: string[] = [];
+  for (let i = 0; i < words.length; i += maxWords) {
+    chunks.push(words.slice(i, i + maxWords).join(' '));
+  }
+  return chunks;
+}
+
+function buildScriptCues(film: Film, plan: FilmPlan): CaptionCue[] {
+  const cues: CaptionCue[] = [];
+  const pushSpan = (text: string, start: number, end: number) => {
+    const clean = text.trim();
+    if (!clean || end - start < 0.25) return;
+    const chunks = splitCaptionChunks(clean, 9);
+    const totalWords = chunks.reduce((s, c) => s + c.split(/\s+/).length, 0);
+    let cursor = start;
+    const span = end - start;
+    for (const chunk of chunks) {
+      const share = (chunk.split(/\s+/).length / Math.max(1, totalWords)) * span;
+      cues.push({
+        start: Math.round(cursor * 1000) / 1000,
+        end: Math.round(Math.min(end, cursor + share) * 1000) / 1000,
+        text: chunk,
+        words: [],
+      });
+      cursor += share;
+    }
+  };
+
+  for (let ai = 0; ai < film.acts.length; ai++) {
+    const act = film.acts[ai];
+    const actShots = plan.shots.filter(s => s.actIndex === ai);
+    if (!actShots.length) continue;
+
+    if (act.script) {
+      const parsed = parseScript(act.script);
+      const cutCues = parsed.cues.filter(c => c.kind === 'cut');
+      if (cutCues.length) {
+        for (let ci = 0; ci < cutCues.length; ci++) {
+          const cue = cutCues[ci];
+          const nextChar = ci + 1 < cutCues.length ? cutCues[ci + 1].char : parsed.text.length;
+          const segmentText = parsed.text.slice(cue.char, nextChar).trim();
+          const shot = actShots.find(s => s.id === cue.ref || s.shot.id === cue.ref);
+          if (shot && segmentText) {
+            pushSpan(segmentText, shot.start + 0.15, Math.max(shot.start + 0.4, shot.end - 0.15));
+          }
+        }
+        continue;
+      }
+      pushSpan(parsed.text, actShots[0].start + 0.15, actShots[actShots.length - 1].end - 0.15);
+      continue;
+    }
+
+    for (const s of actShots) {
+      if (s.shot.say) {
+        pushSpan(s.shot.say, s.start + 0.15, Math.max(s.start + 0.4, s.end - 0.15));
+      }
+    }
+  }
+  return cues.sort((a, b) => a.start - b.start);
+}
+
 async function mix(
   video: string,
   plan: FilmPlan,
@@ -462,11 +544,31 @@ async function mix(
   clipsDir: string,
   music: { src: string; gainDb?: number; duckDb?: number; envelope?: string; fades?: boolean } | undefined,
   output: string,
+  overlays?: { items: CaptionOverlayItem[]; marginBottom: number },
+  encoder = 'libx264',
 ): Promise<void> {
   const inputs = ['-i', video];
   const filters: string[] = [];
-  const voices: string[] = [];
   let n = 1;
+
+  let videoMap = '0:v';
+  const hasOverlays = Boolean(overlays && overlays.items.length > 0);
+  if (hasOverlays && overlays) {
+    let cur = '[0:v]';
+    overlays.items.forEach((item, idx) => {
+      const inputIdx = n++;
+      inputs.push('-i', item.file);
+      const next = idx === overlays.items.length - 1 ? '[vsub]' : `[vsub_${idx}]`;
+      filters.push(
+        `${cur}[${inputIdx}:v]overlay=x=(W-w)/2:y=H-h-${overlays.marginBottom}:repeatlast=1:` +
+        `enable='between(t,${item.start.toFixed(3)},${item.end.toFixed(3)})'${next}`,
+      );
+      cur = next;
+    });
+    videoMap = '[vsub]';
+  }
+
+  const voices: string[] = [];
   for (const p of placed) {
     inputs.push('-i', path.join(clipsDir, p.line.file));
     const ms = Math.round(p.at * 1000);
@@ -498,14 +600,27 @@ async function mix(
   }
   filters.push(`${bus}loudnorm=I=-16:TP=-1:LRA=7,aresample=48000[aout]`);
 
-  await execFileAsync(await resolveFfmpeg(), [
-    '-y', '-hide_banner', '-loglevel', 'error',
-    ...inputs,
-    '-filter_complex', filters.join(';'),
-    '-map', '0:v', '-map', '[aout]',
-    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-t', dur, '-movflags', '+faststart',
-    output,
-  ], { maxBuffer: 32 * 1024 * 1024 });
+  const runMix = async (enc: string) => {
+    const vEncode = hasOverlays ? encoderArgs(enc) : ['-c:v', 'copy', '-movflags', '+faststart'];
+    await execFileAsync(await resolveFfmpeg(), [
+      '-y', '-hide_banner', '-loglevel', 'error',
+      ...inputs,
+      '-filter_complex', filters.join(';'),
+      '-map', videoMap, '-map', '[aout]',
+      ...vEncode, '-c:a', 'aac', '-b:a', '256k', '-t', dur,
+      output,
+    ], { maxBuffer: 32 * 1024 * 1024 });
+  };
+
+  try {
+    await runMix(encoder);
+  } catch (err) {
+    if (hasOverlays && encoder === 'h264_videotoolbox') {
+      await runMix('libx264');
+      return;
+    }
+    throw err;
+  }
 }
 
 async function extractFrames(src: string, from: number, to: number, fps: number, cache: ContentCache, log: (l: string) => void, chroma?: 'green' | 'none'): Promise<string> {

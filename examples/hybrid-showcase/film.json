@@ -57,7 +57,7 @@
           "type": "lift",
           "src": "out/clips/deploy/demo.mp4",
           "at": 7.5,
-          "crop": { "x": 264, "y": 96, "w": 1140, "h": 310 },
+          "crop": { "x": 264, "y": 88, "w": 1140, "h": 324 },
           "caption": "Verified live across all 18 edge regions in 2.8s"
         }
       ]
@@ -117,7 +117,7 @@
             { "area": "deploy", "kind": "text", "label": "2.8s", "sub": "Cold deploy" },
             { "area": "rollback", "kind": "text", "label": "0.8s", "sub": "Rollback" },
             { "area": "chips", "kind": "chips", "label": "Safety", "list": ["Probes", "Canary", "Audit"] },
-            { "area": "regions", "kind": "text", "label": "18 Regions", "sub": "Global edge" }
+            { "area": "regions", "kind": "text", "label": "18", "sub": "Global edge regions" }
           ]
         },
         {

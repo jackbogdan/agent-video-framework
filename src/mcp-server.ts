@@ -278,6 +278,23 @@ export function createMcpServer(): McpServer {
       filmPath: z.string().describe('Path to keynote film JSON file'),
       outputDir: z.string().describe('Output directory for MP4, contact sheet, VTT captions, plan, and report'),
       narrate: z.boolean().optional().describe('Synthesize ElevenLabs voice & music (default false; uses estimated/cached timing when false)'),
+      subtitles: z.boolean().optional().describe('Burn dark-background / white-text voiceover subtitles onto the rendered video (defaults to true when narrate is true; set true to show script subtitles on silent previews too)'),
+      subtitleTheme: z.union([
+        z.enum(['dark', 'light', 'brand', 'bold', 'minimal']),
+        z.object({
+          preset: z.enum(['dark', 'light', 'brand', 'bold', 'minimal']).optional(),
+          style: z.enum(['box', 'outline']).optional(),
+          fontFamily: z.string().optional(),
+          fontSize: z.number().positive().optional(),
+          bold: z.boolean().optional(),
+          textColor: z.string().optional(),
+          backgroundColor: z.string().optional(),
+          backgroundOpacity: z.number().min(0).max(1).optional(),
+          padding: z.number().min(0).optional(),
+          borderRadius: z.number().min(0).optional(),
+          marginBottom: z.number().min(0).optional(),
+        }),
+      ]).optional().describe('Subtitle theme preset or custom overrides (default: dark box with white text)'),
       preview: z.boolean().optional().describe('Render fast half-resolution 15fps preview draft'),
       still: z.number().optional().describe('Render a single PNG frame at the given timestamp in seconds'),
       stills: z.array(z.number()).optional().describe('Render multiple PNG frames at the given timestamps in seconds'),
@@ -289,6 +306,8 @@ export function createMcpServer(): McpServer {
       try {
         const result = await renderKeynote(path.resolve(args.filmPath), path.resolve(args.outputDir), {
           narrate: Boolean(args.narrate),
+          subtitles: args.subtitles,
+          subtitleTheme: args.subtitleTheme,
           preview: Boolean(args.preview),
           still: args.still,
           stills: args.stills,
