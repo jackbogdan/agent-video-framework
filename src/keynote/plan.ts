@@ -619,7 +619,10 @@ function resolveCamera(
 
     const alreadyFramed = last.state.z > 1.001 && insideView(canvas, win, media, last.state, box, 0.65);
     if (!alreadyFramed) {
-      const minStart = Math.max(last.at + (keys.length > 1 ? MIN_KEY_GAP : 0), contextHoldUntil, ESTABLISH);
+      const pointerStartLocal = timing!.pointerStartTime != null ? timing!.pointerStartTime - from : null;
+      const scrolledBeforePointer = pointerStartLocal != null && (timing!.pointerStartTime! - timing!.startTime) > 0.25;
+      const scrollWait = scrolledBeforePointer ? Math.max(0, pointerStartLocal! - 0.15) : 0;
+      const minStart = Math.max(last.at + (keys.length > 1 ? MIN_KEY_GAP : 0), contextHoldUntil, ESTABLISH, scrollWait);
       const at = Math.max(minStart, land - 0.85);
       const skipLateZoom = last.state.z <= 1.05 && at > land - 0.15;
       if (!skipLateZoom && at <= planned.duration - 0.8) {
@@ -719,7 +722,8 @@ export function cursorPath(telemetry: Telemetry, from = 0): CursorKey[] {
   }];
   for (const { p, timing } of moves) {
     const arrive = (timing!.pointerArriveTime ?? timing!.startTime + 0.45) - from;
-    const t = Math.max(keys[keys.length - 1].arrive, Math.min(timing!.startTime - from, arrive - 0.2));
+    const moveStart = (timing!.pointerStartTime ?? timing!.startTime) - from;
+    const t = Math.max(keys[keys.length - 1].arrive, Math.min(moveStart, arrive - 0.2));
     keys.push({
       t: round3(t),
       arrive: round3(arrive),

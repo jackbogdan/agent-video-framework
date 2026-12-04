@@ -26,7 +26,7 @@ const execFileAsync = promisify(execFile);
 type Page = any;
 type Locator = any;
 
-const RECORDER_VERSION = 11;
+const RECORDER_VERSION = 13;
 
 export function buildFfconcatManifest(
   frames: Array<{ file: string; t: number }>,
@@ -245,20 +245,206 @@ export function cursorStepCount(durationSeconds: number): number {
   return Math.max(1, Math.ceil(Math.max(0, durationSeconds) * 60));
 }
 
+export function smoothScrollEase(progress: number): number {
+  const t = Math.max(0, Math.min(1, Number(progress) || 0));
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+export function defaultScrollDuration(deltaPx: number): number {
+  const dist = Math.abs(deltaPx);
+  if (dist < 1) return 0;
+  return Math.min(1.15, Math.max(0.45, 0.35 + dist / 1400));
+}
+
+export interface ScrollStep {
+  atMs: number;
+  delta: number;
+}
+
+export function planScrollSteps(
+  totalDelta: number,
+  durationSeconds?: number,
+): { durationSeconds: number; steps: ScrollStep[] } {
+  const target = Math.round(totalDelta);
+  if (target === 0) return { durationSeconds: 0, steps: [] };
+  const dur = Math.max(0.15, durationSeconds ?? defaultScrollDuration(target));
+  const durationMs = dur * 1000;
+  const count = Math.max(8, Math.ceil(dur * 45));
+  const steps: ScrollStep[] = [];
+  let prev = 0;
+  for (let i = 1; i <= count; i++) {
+    const progress = i / count;
+    const next = i === count ? target : Math.round(target * smoothScrollEase(progress));
+    const delta = next - prev;
+    prev = next;
+    steps.push({ atMs: durationMs * progress, delta });
+  }
+  return { durationSeconds: dur, steps };
+}
+
+async function ensureScrollPointer(page: Page, point?: { x: number; y: number }): Promise<void> {
+  if (point) {
+    await page.mouse.move(point.x, point.y);
+    mousePositions.set(page, { x: point.x, y: point.y });
+    return;
+  }
+  if (!mousePositions.has(page)) {
+    const vp = page.viewportSize?.() || { width: 1440, height: 900 };
+    const cx = Math.round(vp.width / 2);
+    const cy = Math.round(vp.height / 2);
+    await page.mouse.move(cx, cy);
+    mousePositions.set(page, { x: cx, y: cy });
+  }
+}
+
+async function smoothScrollBy(
+  page: Page,
+  deltaY: number,
+  durationSeconds?: number,
+  point?: { x: number; y: number },
+): Promise<void> {
+  const target = Math.round(deltaY);
+  if (target === 0) return;
+  const dur = Math.max(0.15, durationSeconds ?? defaultScrollDuration(target));
+  const durationMs = dur * 1000;
+  await ensureScrollPointer(page, point);
+  const started = performance.now();
+  let scrolled = 0;
+  const minIntervalMs = 28;
+  while (true) {
+    const tickStart = performance.now();
+    const progress = Math.min(1, (tickStart - started) / durationMs);
+    const desired = progress >= 1 ? target : Math.round(target * smoothScrollEase(progress));
+    const step = desired - scrolled;
+    if (step !== 0) {
+      await page.mouse.wheel(0, step);
+      scrolled = desired;
+    }
+    if (progress >= 1) break;
+    const spent = performance.now() - tickStart;
+    const remainingTotal = durationMs - (performance.now() - started);
+    const wait = Math.min(minIntervalMs - spent, remainingTotal);
+    if (wait > 2) await page.waitForTimeout(wait);
+  }
+}
+
+interface ScrollInspect {
+  alreadyVisible: boolean;
+  deltaY: number;
+  pointer?: { x: number; y: number };
+}
+
+async function smoothScrollIntoView(
+  page: Page,
+  loc: Locator,
+  durationSeconds?: number,
+): Promise<boolean> {
+  try {
+    const info: ScrollInspect = await loc.evaluate((el: Element) => {
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight || 900;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1440;
+      const topMargin = Math.min(72, vh * 0.08);
+      const bottomMargin = Math.min(96, vh * 0.11);
+
+      // Walk ancestors to detect fixed overlays (never scroll window for them) or inner scroll containers
+      let container: HTMLElement | null = null;
+      let node: HTMLElement | null = el as HTMLElement;
+      while (node && node !== document.body && node !== document.documentElement) {
+        const style = window.getComputedStyle(node);
+        if (node !== el && !container) {
+          const oy = style.overflowY;
+          if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && node.scrollHeight > node.clientHeight + 4) {
+            container = node;
+          }
+        }
+        if (style.position === 'fixed') {
+          if (!container) return { alreadyVisible: true, deltaY: 0 };
+          break;
+        }
+        node = node.parentElement;
+      }
+
+      if (container) {
+        const cr = container.getBoundingClientRect();
+        const cTopMargin = Math.min(56, cr.height * 0.1);
+        const cBotMargin = Math.min(72, cr.height * 0.12);
+        if (rect.top >= cr.top + cTopMargin && rect.bottom <= cr.bottom - cBotMargin) {
+          return { alreadyVisible: true, deltaY: 0 };
+        }
+        const elCenter = rect.top + rect.height / 2;
+        const desiredCenter = cr.top + cr.height * 0.44;
+        const rawDelta = elCenter - desiredCenter;
+        const minDelta = -container.scrollTop;
+        const maxDelta = Math.max(0, container.scrollHeight - container.clientHeight - container.scrollTop);
+        const deltaY = Math.max(minDelta, Math.min(maxDelta, rawDelta));
+        return {
+          alreadyVisible: Math.abs(deltaY) < 4,
+          deltaY,
+          pointer: {
+            x: Math.round(Math.max(4, Math.min(vw - 4, cr.left + cr.width / 2))),
+            y: Math.round(Math.max(4, Math.min(vh - 4, cr.top + cr.height / 2))),
+          },
+        };
+      }
+
+      if (rect.top >= topMargin && rect.bottom <= vh - bottomMargin) {
+        return { alreadyVisible: true, deltaY: 0 };
+      }
+      const elCenter = rect.top + rect.height / 2;
+      const desiredCenter = vh * 0.42;
+      const rawDelta = elCenter - desiredCenter;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(0, (doc.scrollHeight || document.body.scrollHeight) - vh);
+      const minDelta = -window.scrollY;
+      const maxDelta = Math.max(0, maxScroll - window.scrollY);
+      const deltaY = Math.max(minDelta, Math.min(maxDelta, rawDelta));
+      return { alreadyVisible: Math.abs(deltaY) < 4, deltaY };
+    });
+
+    if (!info.alreadyVisible && Math.abs(info.deltaY) >= 4) {
+      await smoothScrollBy(page, info.deltaY, durationSeconds, info.pointer);
+      // Verify the element actually entered the viewport; fall back only if a custom container blocked wheel events
+      const stillOffscreen: boolean = await loc.evaluate((el: Element) => {
+        const r = el.getBoundingClientRect();
+        const vh = window.innerHeight || 900;
+        return r.bottom < 0 || r.top > vh;
+      }).catch(() => false);
+      if (stillOffscreen) {
+        await loc.scrollIntoViewIfNeeded({ timeout: 3000 });
+      }
+      return true;
+    }
+    return false;
+  } catch {
+    await loc.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+    return false;
+  }
+}
+
 async function movePointer(page: Page, x: number, y: number, durationSeconds: number): Promise<void> {
   const from = mousePositions.get(page) || { x: 0, y: 0 };
   const durationMs = Math.max(0, durationSeconds * 1000);
-  const steps = cursorStepCount(durationSeconds);
+  if (durationMs <= 16) {
+    await page.mouse.move(x, y);
+    mousePositions.set(page, { x, y });
+    return;
+  }
   const started = performance.now();
-  for (let index = 1; index <= steps; index++) {
-    const progress = index / steps;
-    const eased = fluidCursorEase(progress);
-    const remaining = started + durationMs * progress - performance.now();
-    if (remaining > 0) await page.waitForTimeout(remaining);
+  const minIntervalMs = 24;
+  while (true) {
+    const tickStart = performance.now();
+    const progress = Math.min(1, (tickStart - started) / durationMs);
+    const eased = progress >= 1 ? 1 : fluidCursorEase(progress);
     await page.mouse.move(
       from.x + (x - from.x) * eased,
       from.y + (y - from.y) * eased,
     );
+    if (progress >= 1) break;
+    const spent = performance.now() - tickStart;
+    const remainingTotal = durationMs - (performance.now() - started);
+    const wait = Math.min(minIntervalMs - spent, remainingTotal);
+    if (wait > 2) await page.waitForTimeout(wait);
   }
   mousePositions.set(page, { x, y });
 }
@@ -287,6 +473,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
   const startTime = ctx.now();
   const where = `segment ${ctx.segmentIndex}, action ${actionIndex} (${action.type})`;
   const dwellMs = (action.duration ?? 0) * 1000;
+  let pointerStartTime: number | undefined;
   let pointerArriveTime: number | undefined;
   let triggerTime: number | undefined;
 
@@ -304,7 +491,8 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
       if (!loc) break;
       let point: { x: number; y: number } | null = null;
       try {
-        await loc.scrollIntoViewIfNeeded({ timeout: 3000 });
+        const didScroll = await smoothScrollIntoView(page, loc);
+        if (didScroll) await page.waitForTimeout(140);
         const box = await loc.boundingBox();
         if (box) {
           point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
@@ -322,6 +510,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
       let directClick = false;
       if (point) {
         try {
+          pointerStartTime = ctx.now();
           await movePointer(page, point.x, point.y, action.cursorDuration ?? 0.45);
           pointerArriveTime = ctx.now();
           const attentionMs = Math.max(0, action.attentionDuration ?? 0) * 1000;
@@ -345,7 +534,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
         log(`  [${ctx.segmentIndex}.${actionIndex}] scroll -> ${targetDescription(action.target)}`);
         try {
           const loc = await resolveSelector(ctx, action, actionIndex);
-          if (loc) await loc.scrollIntoViewIfNeeded({ timeout: 5000 });
+          if (loc) await smoothScrollIntoView(page, loc, action.duration);
         } catch (error: any) {
           if (!actionIsOptional(action)) {
             throw new ActionAbortError(`scroll target not found: ${error.message}`, ctx.segmentIndex, actionIndex);
@@ -353,7 +542,9 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
           log(`    scroll target not found (optional): ${targetDescription(action.target)}`);
         }
       } else {
-        await page.mouse.wheel(0, action.deltaY ?? 300);
+        const deltaY = action.deltaY ?? 300;
+        log(`  [${ctx.segmentIndex}.${actionIndex}] scroll deltaY=${deltaY}`);
+        await smoothScrollBy(page, deltaY, action.duration);
       }
       await settle(page, { maxMs: 1000 });
       await runPostAssert(page, action, where, log);
@@ -366,6 +557,8 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
         const loc = await resolveSelector(ctx, action, actionIndex);
         if (!loc) break;
         try {
+          const didScroll = await smoothScrollIntoView(page, loc);
+          if (didScroll) await page.waitForTimeout(140);
           const box = await loc.boundingBox();
           if (box) {
             const point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
@@ -377,6 +570,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
               targetW: Math.round(box.width),
               targetH: Math.round(box.height),
             });
+            pointerStartTime = ctx.now();
             await movePointer(page, point.x, point.y, action.cursorDuration ?? 0.3);
             pointerArriveTime = ctx.now();
           }
@@ -465,7 +659,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
     }
   }
 
-  if (dwellMs > 0) await page.waitForTimeout(dwellMs);
+  if (dwellMs > 0 && action.type !== 'wait' && action.type !== 'scroll') await page.waitForTimeout(dwellMs);
 
   const endTime = ctx.now();
   ctx.timings.push({
@@ -474,6 +668,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
     actionType: action.type,
     startTime: round3(startTime),
     endTime: round3(endTime),
+    ...(pointerStartTime == null ? {} : { pointerStartTime: round3(pointerStartTime) }),
     ...(pointerArriveTime == null ? {} : { pointerArriveTime: round3(pointerArriveTime) }),
     ...(triggerTime == null ? {} : { triggerTime: round3(triggerTime) }),
   });

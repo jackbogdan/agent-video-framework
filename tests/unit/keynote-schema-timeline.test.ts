@@ -686,4 +686,40 @@ describe('scripted acts (one continuous take)', () => {
     expect(r2.ok).toBe(true);
     expect(r2.issues.some(i => i.message.includes('explanatory motion interstitial'))).toBe(false);
   });
+
+  it('keeps cursor hidden and camera wide during auto-scroll before a click lands', () => {
+    const tel: Telemetry = {
+      positions: [
+        { actionIndex: 1, x: 1000, y: 500, targetX: 900, targetY: 460, targetW: 200, targetH: 80 },
+      ],
+      timings: [
+        {
+          actionIndex: 1,
+          segmentIndex: 0,
+          actionType: 'click',
+          startTime: 2.0,
+          pointerStartTime: 3.0,
+          pointerArriveTime: 3.45,
+          triggerTime: 3.85,
+          endTime: 4.2,
+        },
+      ],
+    };
+    const keys = cursorPath(tel, 0);
+    // Still hidden while smooth auto-scroll runs (2.0s..2.8s)
+    expect(cursorAt(keys, 2.4)!.opacity).toBe(0);
+    // Visible once pointer glides onto target after scroll settles
+    expect(cursorAt(keys, 3.2)!.opacity).toBe(1);
+
+    const f = film([{ type: 'screen', src: 'a.mp4', from: 0, camera: 'auto' }]);
+    const plan = planFilm(f, {
+      media: new Map([[1, { width: 1440, height: 900, duration: 8 }]]),
+      telemetry: new Map([[1, tel]]),
+      clips: new Map(),
+    });
+    const zoomKey = plan.shots[1].camera!.find(k => k.state.z > 1.05);
+    expect(zoomKey).toBeDefined();
+    // Zoom waits until scroll finishes (~pointerStartTime - 0.15 = 2.85s) instead of zooming mid-scroll
+    expect(zoomKey!.at).toBeGreaterThanOrEqual(2.8);
+  });
 });

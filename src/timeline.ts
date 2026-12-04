@@ -129,6 +129,7 @@ export function remapTimingsToComposed(
     ...t,
     startTime: rawToComposed(timeline, t.startTime),
     endTime: rawToComposed(timeline, t.endTime),
+    ...(t.pointerStartTime == null ? {} : { pointerStartTime: rawToComposed(timeline, t.pointerStartTime) }),
     ...(t.pointerArriveTime == null ? {} : { pointerArriveTime: rawToComposed(timeline, t.pointerArriveTime) }),
     ...(t.triggerTime == null ? {} : { triggerTime: rawToComposed(timeline, t.triggerTime) }),
   }));

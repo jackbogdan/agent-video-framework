@@ -128,10 +128,11 @@ describe('rawToComposed', () => {
       { introPad: 1.0, outroPad: 1.0 },
     );
     const remapped = remapTimingsToComposed(tl, [
-      { actionIndex: 2, segmentIndex: 1, actionType: 'click', startTime: 1.6, endTime: 2.8, pointerArriveTime: 2.1, triggerTime: 2.6 },
+      { actionIndex: 2, segmentIndex: 1, actionType: 'click', startTime: 1.6, endTime: 2.8, pointerStartTime: 1.85, pointerArriveTime: 2.1, triggerTime: 2.6 },
     ]);
     expect(remapped[0]).toMatchObject({
       startTime: 2.6,
+      pointerStartTime: 2.85,
       pointerArriveTime: 3.1,
       triggerTime: 3.6,
       endTime: 3.8,

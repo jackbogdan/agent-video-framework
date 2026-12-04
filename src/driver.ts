@@ -8,6 +8,7 @@ export interface ActionTimingEntry {
   actionType: string;
   startTime: number;
   endTime: number;
+  pointerStartTime?: number;
   pointerArriveTime?: number;
   triggerTime?: number;
 }
