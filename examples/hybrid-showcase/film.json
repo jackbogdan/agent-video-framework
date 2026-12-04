@@ -1,6 +1,11 @@
 {
   "format": "keynote",
   "title": "PulseDeploy 2.5 Hybrid Showcase",
+  "theme": {
+    "accentA": "#3B82F6",
+    "accentB": "#8B5CF6",
+    "accentC": "#10B981"
+  },
   "voice": {
     "voiceId": "JBFqnCBsd6RMkjVDRZzb",
     "modelId": "eleven_v4"
@@ -57,7 +62,7 @@
           "type": "lift",
           "src": "out/clips/deploy/demo.mp4",
           "at": 7.5,
-          "crop": { "x": 264, "y": 88, "w": 1140, "h": 324 },
+          "crop": { "x": 0.18, "y": 0.095, "w": 0.8, "h": 0.36 },
           "caption": "Verified live across all 18 edge regions in 2.8s"
         }
       ]

@@ -12,7 +12,7 @@ const CLIPS_DIR = path.join(OUT_DIR, 'clips');
 const FILM_OUT = path.join(OUT_DIR, 'film');
 
 const args = new Set(process.argv.slice(2));
-const preview = !args.has('--full');
+const preview = args.has('--preview');
 const narrate = args.has('--narrate');
 
 function startFixtureServer(port) {

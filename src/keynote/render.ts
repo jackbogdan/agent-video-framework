@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { chromium, type Browser } from 'playwright';
 import { ContentCache, hashObject } from '../cache.js';
-import { buildCues, buildVtt, detectEncoder, encoderArgs, renderCaptionOverlays, type CaptionCue, type CaptionOverlayItem } from '../compositor.js';
+import { buildCues, buildVtt, detectEncoder, encoderArgs, renderCaptionOverlays, splitCaptionPhrases, type CaptionCue, type CaptionOverlayItem } from '../compositor.js';
 import type { SubtitlePreset, SubtitleThemeConfig } from '../schema.js';
 import { resolveFfmpeg, resolveFfprobe } from '../ffmpeg-path.js';
 import type { Timeline } from '../timeline.js';
@@ -328,7 +328,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
     });
     const cdp = await page.context().newCDPSession(page);
     const capture = async (format: 'jpeg' | 'png') => {
-      const r = await cdp.send('Page.captureScreenshot', { format, quality: format === 'jpeg' ? 92 : undefined, optimizeForSpeed: true });
+      const r = await cdp.send('Page.captureScreenshot', { format, quality: format === 'jpeg' ? 96 : undefined, optimizeForSpeed: true });
       return Buffer.from(r.data, 'base64');
     };
     const apply = (t: number) => page.evaluate(layers => (window as unknown as { __keynoteApply: (l: unknown) => Promise<boolean> }).__keynoteApply(layers), frameAt(plan, t));
@@ -473,22 +473,12 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   return { status: 'done', issues, output, sheet, captions, plan, stages };
 }
 
-function splitCaptionChunks(text: string, maxWords = 9): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= maxWords) return words.length ? [words.join(' ')] : [];
-  const chunks: string[] = [];
-  for (let i = 0; i < words.length; i += maxWords) {
-    chunks.push(words.slice(i, i + maxWords).join(' '));
-  }
-  return chunks;
-}
-
 function buildScriptCues(film: Film, plan: FilmPlan): CaptionCue[] {
   const cues: CaptionCue[] = [];
   const pushSpan = (text: string, start: number, end: number) => {
     const clean = text.trim();
     if (!clean || end - start < 0.25) return;
-    const chunks = splitCaptionChunks(clean, 9);
+    const chunks = splitCaptionPhrases(clean);
     const totalWords = chunks.reduce((s, c) => s + c.split(/\s+/).length, 0);
     let cursor = start;
     const span = end - start;
@@ -601,7 +591,9 @@ async function mix(
   filters.push(`${bus}loudnorm=I=-16:TP=-1:LRA=7,aresample=48000[aout]`);
 
   const runMix = async (enc: string) => {
-    const vEncode = hasOverlays ? encoderArgs(enc) : ['-c:v', 'copy', '-movflags', '+faststart'];
+    const vEncode = hasOverlays
+      ? encoderArgs(enc, { bitrate: '14000k', crf: 17 })
+      : ['-c:v', 'copy', '-movflags', '+faststart'];
     await execFileAsync(await resolveFfmpeg(), [
       '-y', '-hide_banner', '-loglevel', 'error',
       ...inputs,
@@ -647,11 +639,20 @@ async function liftImage(src: string, at: number, crop: Rect | undefined, cache:
     return { file: src, width: m.width, height: m.height };
   }
   const st = fs.statSync(src);
-  const key = hashObject({ src, size: st.size, mtime: st.mtimeMs, at, crop: crop || null, v: 1 });
+  const key = hashObject({ src, size: st.size, mtime: st.mtimeMs, at, crop: crop || null, v: 2 });
   const file = path.join(cache.root, 'lift', `${key}.png`);
   if (!fs.existsSync(file)) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const vf = crop ? ['-vf', `crop=${Math.round(crop.w)}:${Math.round(crop.h)}:${Math.round(crop.x)}:${Math.round(crop.y)}`] : [];
+    let vf: string[] = [];
+    if (crop) {
+      const normalized = crop.w <= 1 && crop.h <= 1 && crop.x <= 1 && crop.y <= 1;
+      const srcMeta = normalized ? await probe(src) : null;
+      const cw = Math.max(2, Math.round(normalized ? crop.w * srcMeta!.width : crop.w));
+      const ch = Math.max(2, Math.round(normalized ? crop.h * srcMeta!.height : crop.h));
+      const cx = Math.max(0, Math.round(normalized ? crop.x * srcMeta!.width : crop.x));
+      const cy = Math.max(0, Math.round(normalized ? crop.y * srcMeta!.height : crop.y));
+      vf = ['-vf', `crop=${cw}:${ch}:${cx}:${cy}`];
+    }
     await execFileAsync(await resolveFfmpeg(), ['-y', '-hide_banner', '-loglevel', 'error', '-ss', at.toFixed(3), '-i', src, '-frames:v', '1', ...vf, file]);
   }
   const m = await probe(file);

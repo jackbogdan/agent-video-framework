@@ -50,7 +50,8 @@
     "avf": "tsx src/cli.ts",
     "mcp": "tsx src/mcp-server.ts",
     "doctor": "tsx src/cli.ts doctor",
-    "example:hybrid": "node examples/hybrid-showcase/run.mjs --preview"
+    "example:hybrid": "node examples/hybrid-showcase/run.mjs",
+    "example:hybrid:preview": "node examples/hybrid-showcase/run.mjs --preview"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",

@@ -3,7 +3,7 @@ export { TargetResolutionError, normalizeTarget, targetDescription, rankTargetCa
 export { sha256, stableStringify, hashObject, ContentCache, compileCacheKey, compilerVersion, ensureCompiled, type CacheOptions, type CompileSpec, type CompileResult } from './cache.js';
 export { clipCacheKey, elevenLabsFetcher, generateNarration, type CharacterAlignment, type NarrationClip, type NarrationManifest, type TtsRequest, type TtsResult, type TtsFetcher, type GenerateNarrationOptions } from './tts.js';
 export * from './timeline.js';
-export { detectEncoder, encoderArgs, buildFfmpegArgs, composite, alignmentToWords, buildCues, buildVtt, buildSrt, buildAss, buildAssHeader, resolveSubtitleTheme, hexToAssColor, hexToRgba, renderCaptionOverlays, hasAssFilter, probeVideoSize, SUBTITLE_PRESETS, DEFAULT_SUBTITLE_THEME, retimeEvents, type CompositeOptions, type CompositeResult, type CaptionOverlayItem, type CaptionOverlayTracks, type ResolvedSubtitleTheme, type WordTiming, type CaptionCue } from './compositor.js';
+export { detectEncoder, encoderArgs, buildFfmpegArgs, composite, alignmentToWords, buildCues, buildVtt, buildSrt, buildAss, buildAssHeader, resolveSubtitleTheme, hexToAssColor, hexToRgba, renderCaptionOverlays, splitCaptionChunks, splitCaptionPhrases, hasAssFilter, probeVideoSize, SUBTITLE_PRESETS, DEFAULT_SUBTITLE_THEME, retimeEvents, type CompositeOptions, type CompositeResult, type CaptionOverlayItem, type CaptionOverlayTracks, type ResolvedSubtitleTheme, type WordTiming, type CaptionCue } from './compositor.js';
 export * from './driver.js';
 export * from './surfaces.js';
 export { runWalkthrough, resolveDriver, type RunOptions, type RunResult, type StageTimings } from './engine.js';

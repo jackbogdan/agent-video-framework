@@ -30,72 +30,72 @@ export interface ResolvedSubtitleTheme {
 export const SUBTITLE_PRESETS: Record<SubtitlePreset, Omit<ResolvedSubtitleTheme, 'preset'>> = {
   dark: {
     style: 'box',
-    fontFamily: 'Helvetica Neue',
-    fontSize: 46,
-    bold: true,
+    fontFamily: 'SF Pro Text',
+    fontSize: 40,
+    bold: false,
     textColor: '#FFFFFF',
     highlightColor: '#C4B5FD',
     backgroundColor: '#000000',
     backgroundOpacity: 0.78,
-    padding: 14,
-    borderRadius: 14,
-    marginBottom: 64,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 48,
     marginHorizontal: 80,
   },
   light: {
     style: 'box',
-    fontFamily: 'Helvetica Neue',
-    fontSize: 46,
-    bold: true,
+    fontFamily: 'SF Pro Text',
+    fontSize: 40,
+    bold: false,
     textColor: '#111114',
     highlightColor: '#6D28D9',
     backgroundColor: '#FFFFFF',
     backgroundOpacity: 0.9,
-    padding: 14,
-    borderRadius: 14,
-    marginBottom: 64,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 48,
     marginHorizontal: 80,
   },
   brand: {
     style: 'box',
-    fontFamily: 'Helvetica Neue',
-    fontSize: 46,
-    bold: true,
+    fontFamily: 'SF Pro Text',
+    fontSize: 40,
+    bold: false,
     textColor: '#FFFFFF',
     highlightColor: '#8B5CF6',
     backgroundColor: '#0B0B10',
     backgroundOpacity: 0.82,
-    padding: 14,
-    borderRadius: 14,
-    marginBottom: 64,
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 48,
     marginHorizontal: 80,
   },
   bold: {
     style: 'box',
-    fontFamily: 'Helvetica Neue',
-    fontSize: 52,
+    fontFamily: 'SF Pro Display',
+    fontSize: 48,
     bold: true,
     textColor: '#FFFFFF',
     highlightColor: '#F59E0B',
     backgroundColor: '#000000',
     backgroundOpacity: 0.86,
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 64,
+    padding: 14,
+    borderRadius: 14,
+    marginBottom: 52,
     marginHorizontal: 80,
   },
   minimal: {
     style: 'outline',
-    fontFamily: 'Helvetica Neue',
-    fontSize: 44,
-    bold: true,
+    fontFamily: 'SF Pro Text',
+    fontSize: 40,
+    bold: false,
     textColor: '#FFFFFF',
     highlightColor: '#D4D4D8',
     backgroundColor: '#000000',
     backgroundOpacity: 0.7,
     padding: 2,
     borderRadius: 0,
-    marginBottom: 56,
+    marginBottom: 48,
     marginHorizontal: 80,
   },
 };
@@ -218,21 +218,18 @@ export async function renderCaptionOverlays(
   const scale = Math.max(0.5, videoSize.height / 1080);
   const fontSize = Math.round(theme.fontSize * scale);
   const padV = Math.round(theme.padding * scale);
-  const padH = Math.round(theme.padding * 1.65 * scale);
+  const padH = Math.round(theme.padding * 1.75 * scale);
   const radius = Math.round(theme.borderRadius * scale);
   const marginH = Math.round(theme.marginHorizontal * scale);
   const marginBottom = Math.round(theme.marginBottom * scale);
-  const maxWidth = Math.max(320, videoSize.width - marginH * 2);
+  const maxWidth = Math.max(320, Math.min(videoSize.width - marginH * 2, Math.round(videoSize.width * 0.72)));
 
   fs.mkdirSync(outDir, { recursive: true });
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ headless: true });
 
-  const rim = theme.backgroundColor.toLowerCase() === '#ffffff' || theme.backgroundColor.toLowerCase() === '#fff'
-    ? '1px solid rgba(0, 0, 0, 0.08)'
-    : '1px solid rgba(255, 255, 255, 0.12)';
   const bgCss = theme.style === 'box'
-    ? `background: ${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)}; border-radius: ${radius}px; padding: ${padV}px ${padH}px; border: ${rim}; box-shadow: 0 ${Math.round(8 * scale)}px ${Math.round(24 * scale)}px rgba(0, 0, 0, 0.24);`
+    ? `background: ${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)}; border-radius: ${radius}px; padding: ${padV}px ${padH}px; border: none; box-shadow: 0 ${Math.round(8 * scale)}px ${Math.round(24 * scale)}px rgba(0, 0, 0, 0.22);`
     : `background: transparent; padding: ${Math.round(6 * scale)}px ${Math.round(12 * scale)}px; text-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.95);`;
 
   const items: CaptionOverlayItem[] = [];
@@ -251,11 +248,12 @@ export async function renderCaptionOverlays(
         display: inline-block;
         max-width: ${maxWidth}px;
         text-align: center;
-        font-family: ${JSON.stringify(theme.fontFamily)}, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Inter, Arial, sans-serif;
+        text-wrap: balance;
+        font-family: ${JSON.stringify(theme.fontFamily)}, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Inter, Arial, sans-serif;
         font-size: ${fontSize}px;
-        font-weight: ${theme.bold ? 600 : 500};
-        line-height: 1.28;
-        letter-spacing: -0.01em;
+        font-weight: ${theme.bold ? 600 : 400};
+        line-height: 1.34;
+        letter-spacing: -0.005em;
         color: ${theme.textColor};
         ${bgCss}
       }
@@ -333,7 +331,7 @@ export function encoderArgs(encoder: string, opts: CompositeOptions = {}): strin
   if (encoder === 'h264_videotoolbox') {
     return [
       '-c:v', 'h264_videotoolbox',
-      '-b:v', opts.bitrate || '6000k',
+      '-b:v', opts.bitrate || '12000k',
       '-allow_sw', '1',
       '-profile:v', 'high',
       '-pix_fmt', 'yuv420p',
@@ -342,7 +340,7 @@ export function encoderArgs(encoder: string, opts: CompositeOptions = {}): strin
   }
   return [
     '-c:v', 'libx264',
-    '-crf', String(opts.crf ?? 22),
+    '-crf', String(opts.crf ?? 18),
     '-preset', 'veryfast',
     '-profile:v', 'high',
     '-pix_fmt', 'yuv420p',
@@ -632,7 +630,93 @@ export function alignmentToWords(clip: NarrationClip): WordTiming[] {
   return words;
 }
 
-const MAX_WORDS_PER_CUE = 8;
+const MAX_WORDS_PER_CUE = 15;
+const MAX_CHARS_PER_CUE = 88;
+const MIN_TRAILING_WORDS = 4;
+const CLAUSE_BREAK_WORDS = new Set(['and', 'or', 'but', 'so', 'while', 'when', 'where', 'with', 'that', 'which', 'because']);
+
+function chunkWordGroup<T>(items: T[], textOf: (item: T) => string, maxWords = MAX_WORDS_PER_CUE, maxChars = MAX_CHARS_PER_CUE): T[][] {
+  if (items.length === 0) return [];
+  const fullText = items.map(textOf).join(' ');
+  if (items.length <= maxWords && fullText.length <= maxChars) return [items];
+
+  const count = Math.max(2, Math.ceil(Math.max(items.length / maxWords, fullText.length / maxChars)));
+  const out: T[][] = [];
+  let start = 0;
+
+  for (let part = 0; part < count; part++) {
+    const remainingParts = count - part;
+    const remainingItems = items.length - start;
+    if (remainingParts === 1 || remainingItems <= maxWords) {
+      out.push(items.slice(start));
+      break;
+    }
+    const target = Math.round(remainingItems / remainingParts);
+    const minCut = Math.max(MIN_TRAILING_WORDS, target - 4);
+    const maxCut = Math.min(remainingItems - MIN_TRAILING_WORDS, maxWords, target + 4);
+    let bestCut = Math.max(minCut, Math.min(maxCut, target));
+    let bestScore = -Infinity;
+
+    for (let cut = minCut; cut <= maxCut; cut++) {
+      const candidateText = items.slice(start, start + cut).map(textOf).join(' ');
+      if (candidateText.length > maxChars && cut > minCut) continue;
+      const prevWord = textOf(items[start + cut - 1]);
+      const nextWord = textOf(items[start + cut]).toLowerCase().replace(/[^a-z]/g, '');
+      let score = -Math.abs(cut - target) * 2;
+      if (/[,;:—–-]$/.test(prevWord)) score += 12;
+      if (CLAUSE_BREAK_WORDS.has(nextWord)) score += 6;
+      if (score > bestScore) {
+        bestScore = score;
+        bestCut = cut;
+      }
+    }
+    out.push(items.slice(start, start + bestCut));
+    start += bestCut;
+  }
+
+  return out;
+}
+
+export function splitCaptionChunks<T>(
+  items: T[],
+  textOf: (item: T) => string,
+  maxWords = MAX_WORDS_PER_CUE,
+  maxChars = MAX_CHARS_PER_CUE,
+): T[][] {
+  if (items.length === 0) return [];
+  const sentences: T[][] = [];
+  let current: T[] = [];
+  for (const item of items) {
+    current.push(item);
+    if (/[.!?]["')]*$/.test(textOf(item))) {
+      sentences.push(current);
+      current = [];
+    }
+  }
+  if (current.length) sentences.push(current);
+
+  const chunks: T[][] = [];
+  for (const sentence of sentences) {
+    for (const part of chunkWordGroup(sentence, textOf, maxWords, maxChars)) {
+      chunks.push(part);
+    }
+  }
+  // Merge a tiny orphan tail (1-2 words) into the previous chunk if it still fits reasonably on 2 lines
+  if (chunks.length >= 2) {
+    const last = chunks[chunks.length - 1];
+    const prev = chunks[chunks.length - 2];
+    if (last.length < MIN_TRAILING_WORDS && prev.length + last.length <= maxWords + 3) {
+      chunks[chunks.length - 2] = [...prev, ...last];
+      chunks.pop();
+    }
+  }
+  return chunks;
+}
+
+export function splitCaptionPhrases(text: string, maxWords = MAX_WORDS_PER_CUE, maxChars = MAX_CHARS_PER_CUE): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  return splitCaptionChunks(words, w => w, maxWords, maxChars).map(group => group.join(' '));
+}
 
 export function buildCues(timeline: Timeline, manifest: NarrationManifest): CaptionCue[] {
   const cues: CaptionCue[] = [];
@@ -646,11 +730,17 @@ export function buildCues(timeline: Timeline, manifest: NarrationManifest): Capt
 
     const words = alignmentToWords(clip);
     if (words.length === 0) {
-      cues.push({ start: base, end: base + clip.duration, text: clip.text, words: [] });
+      const phrases = splitCaptionPhrases(clip.text);
+      const totalWords = phrases.reduce((s, p) => s + p.split(/\s+/).length, 0) || 1;
+      let cursor = base;
+      for (const phrase of phrases) {
+        const share = (phrase.split(/\s+/).length / totalWords) * clip.duration;
+        cues.push({ start: round3(cursor), end: round3(cursor + share), text: phrase, words: [] });
+        cursor += share;
+      }
       continue;
     }
-    for (let i = 0; i < words.length; i += MAX_WORDS_PER_CUE) {
-      const chunk = words.slice(i, i + MAX_WORDS_PER_CUE);
+    for (const chunk of splitCaptionChunks(words, w => w.word)) {
       cues.push({
         start: round3(base + chunk[0].start),
         end: round3(base + chunk[chunk.length - 1].end),

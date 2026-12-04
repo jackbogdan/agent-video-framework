@@ -11,6 +11,7 @@ import {
   encoderArgs,
   hexToAssColor,
   resolveSubtitleTheme,
+  splitCaptionPhrases,
 } from '../../src/compositor.js';
 import { buildTimeline } from '../../src/timeline.js';
 import type { NarrationManifest, NarrationClip } from '../../src/tts.js';
@@ -194,10 +195,32 @@ describe('captions', () => {
 
     const plain = buildAss(cues, 'subtitles');
     expect(plain).not.toContain('\\k');
-    // Baseline dark background box (BorderStyle=3) with pure white text (&H00FFFFFF)
+    // Baseline dark background box (BorderStyle=3) with thin white text (&H00FFFFFF, bold=0)
     expect(plain).toContain('&H00FFFFFF');
     expect(plain).toContain('&H38000000');
-    expect(plain).toMatch(/Style: Demo,Helvetica Neue,46,&H00FFFFFF,[^,]+,&H38000000,&H38000000,-1,0,0,0,100,100,0,0,3,14,0,2,80,80,64,1/);
+    expect(plain).toMatch(/Style: Demo,SF Pro Text,40,&H00FFFFFF,[^,]+,&H38000000,&H38000000,0,0,0,0,100,100,0,0,3,12,0,2,80,80,48,1/);
+  });
+
+  it('splits transcript sentences logically without leaving 1-word orphans', () => {
+    // 10-word sentence fits cleanly on one 2-line balanced card
+    const single = splitCaptionPhrases('Atomic pointer swaps restore previous builds in under a second.');
+    expect(single).toEqual(['Atomic pointer swaps restore previous builds in under a second.']);
+
+    // Multi-sentence narration splits cleanly at sentence boundaries
+    const twoSentences = splitCaptionPhrases('Open the dialog and pick a version. Deploy straight to every edge region.');
+    expect(twoSentences).toEqual([
+      'Open the dialog and pick a version.',
+      'Deploy straight to every edge region.',
+    ]);
+
+    // Very long sentence balances cleanly across clauses with no orphan tail
+    const longSentence = splitCaptionPhrases(
+      'Open the release dialog, enter a semantic version number, choose your rollout strategy, and deploy straight across all eighteen edge regions automatically.',
+    );
+    expect(longSentence.length).toBeGreaterThanOrEqual(2);
+    for (const chunk of longSentence) {
+      expect(chunk.split(/\s+/).length).toBeGreaterThanOrEqual(4);
+    }
   });
 
   it('converts hex colors + opacity to ASS &HAABBGGRR format', () => {
@@ -209,6 +232,7 @@ describe('captions', () => {
   it('supports subtitle theme presets and custom overrides on top of the dark baseline', () => {
     expect(resolveSubtitleTheme()).toEqual(DEFAULT_SUBTITLE_THEME);
     expect(DEFAULT_SUBTITLE_THEME.style).toBe('box');
+    expect(DEFAULT_SUBTITLE_THEME.bold).toBe(false);
     expect(DEFAULT_SUBTITLE_THEME.textColor).toBe('#FFFFFF');
     expect(DEFAULT_SUBTITLE_THEME.backgroundColor).toBe('#000000');
 

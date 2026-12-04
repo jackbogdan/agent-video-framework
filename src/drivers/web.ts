@@ -1,5 +1,7 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { ContentCache, hashObject } from '../cache.js';
 import {
   ActionAbortError,
@@ -14,13 +16,17 @@ import {
   type RecordOptions,
 } from '../driver.js';
 import { actionIsOptional, recordingFingerprint, type Action, type NormalizedScript } from '../schema.js';
+import { detectEncoder, encoderArgs, probeVideoSize } from '../compositor.js';
+import { resolveFfmpeg } from '../ffmpeg-path.js';
 import { resolveTarget, targetDescription } from '../targets.js';
 import type { SegmentBoundary } from '../timeline.js';
+
+const execFileAsync = promisify(execFile);
 
 type Page = any;
 type Locator = any;
 
-const RECORDER_VERSION = 6;
+const RECORDER_VERSION = 8;
 
 interface RecordingMeta {
   boundaries: SegmentBoundary[];
@@ -468,13 +474,13 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
   const outDir = opts.outDir;
   fs.mkdirSync(outDir, { recursive: true });
 
-  const rawVideo = path.join(outDir, 'demo.raw.webm');
+  const rawVideo = path.join(outDir, 'demo.raw.mp4');
   const cache = new ContentCache('recordings', { dir: opts.cacheDir });
   const key = recordingCacheKey(script);
 
-  if (opts.useCache !== false && cache.has(key, '.webm')) {
+  if (opts.useCache !== false && cache.has(key, '.mp4')) {
     const meta = cache.readJson<RecordingMeta>(key);
-    if (meta && cache.copyTo(key, rawVideo, '.webm')) {
+    if (meta && cache.copyTo(key, rawVideo, '.mp4')) {
       log(`  Recording cache hit (${key.slice(0, 12)}) — skipping browser entirely`);
       writeRecordingArtifacts(outDir, meta);
       return { rawVideo, ...meta, cached: true };
@@ -529,11 +535,8 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
 
     const context = await browser.newContext({
       viewport: { width, height },
-      recordVideo: { dir: outDir, size: { width, height } },
       deviceScaleFactor: 2,
     });
-    const recordingStart = Date.now();
-    const now = () => (Date.now() - recordingStart) / 1000;
     const page = await context.newPage();
 
     if (entryUrl) {
@@ -547,7 +550,41 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
       await settle(page);
     }
 
-    log(`  Recording ${script.segments.length} segments (interactions only)`);
+    // Capture crisp 2x Retina frames via CDP with exact timestamps synced to now()
+    const framesDir = path.join(outDir, '.retina-frames');
+    fs.rmSync(framesDir, { recursive: true, force: true });
+    fs.mkdirSync(framesDir, { recursive: true });
+    const cdp = await context.newCDPSession(page);
+    const capturedFrames: Array<{ file: string; t: number }> = [];
+    const recordingStart = Date.now();
+    const now = () => (Date.now() - recordingStart) / 1000;
+    let capturing = true;
+    let frameIdx = 0;
+
+    const captureLoop = (async () => {
+      while (capturing) {
+        const tFrame = now();
+        try {
+          const r = await cdp.send('Page.captureScreenshot', {
+            format: 'jpeg',
+            quality: 94,
+            optimizeForSpeed: true,
+          });
+          const file = path.join(framesDir, `f_${String(frameIdx++).padStart(5, '0')}.jpg`);
+          fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+          capturedFrames.push({ file, t: tFrame });
+        } catch {
+          break;
+        }
+        const elapsedMs = (now() - tFrame) * 1000;
+        const sleepMs = Math.max(0, 33 - elapsedMs);
+        if (sleepMs > 0 && capturing) {
+          await new Promise(r => setTimeout(r, sleepMs));
+        }
+      }
+    })();
+
+    log(`  Recording ${script.segments.length} segments (2x Retina, interactions only)`);
     let actionCounter = 0;
     for (let si = 0; si < script.segments.length; si++) {
       const segment = script.segments[si];
@@ -565,19 +602,63 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
     }
 
     await page.waitForTimeout(400);
+    const recordingEnd = now();
+    capturing = false;
+    await captureLoop;
     await context.close();
+
+    if (capturedFrames.length === 0) {
+      throw new Error('CDP Retina capture produced no frames');
+    }
+
+    const concatPath = path.join(framesDir, 'frames.ffconcat');
+    const lines = ['ffconcat version 1.0'];
+    for (let i = 0; i < capturedFrames.length; i++) {
+      const cur = capturedFrames[i];
+      const nextT = i + 1 < capturedFrames.length ? capturedFrames[i + 1].t : recordingEnd;
+      const dur = Math.max(1 / 30, nextT - cur.t);
+      const escaped = cur.file.replace(/'/g, "'\\''");
+      lines.push(`file '${escaped}'`, `duration ${dur.toFixed(4)}`);
+    }
+    const lastEsc = capturedFrames[capturedFrames.length - 1].file.replace(/'/g, "'\\''");
+    lines.push(`file '${lastEsc}'`);
+    fs.writeFileSync(concatPath, lines.join('\n') + '\n');
+
+    const encoder = await detectEncoder();
+    const ffmpeg = await resolveFfmpeg();
+    const encodeRaw = async (enc: string) => {
+      await execFileAsync(ffmpeg, [
+        '-y', '-hide_banner', '-loglevel', 'error',
+        '-f', 'concat', '-safe', '0', '-i', concatPath,
+        '-r', '30',
+        ...encoderArgs(enc, { bitrate: '14000k', crf: 17 }),
+        rawVideo,
+      ], { maxBuffer: 32 * 1024 * 1024 });
+    };
+    try {
+      await encodeRaw(encoder);
+    } catch {
+      await encodeRaw('libx264');
+    } finally {
+      fs.rmSync(framesDir, { recursive: true, force: true });
+    }
   } finally {
     await browser.close();
   }
 
-  const produced = fs.readdirSync(outDir)
-    .filter(f => f.endsWith('.webm') && f !== path.basename(rawVideo))
-    .map(f => ({ f, mtime: fs.statSync(path.join(outDir, f)).mtimeMs }))
-    .sort((a, b) => b.mtime - a.mtime);
-  if (produced.length === 0) {
-    throw new Error('Playwright produced no video file');
+  const actualVideo = await probeVideoSize(rawVideo);
+  const sx = actualVideo.width / width;
+  const sy = actualVideo.height / height;
+  if (Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01) {
+    for (const p of positions) {
+      p.x = Math.round(p.x * sx);
+      p.y = Math.round(p.y * sy);
+      if (p.targetX != null) p.targetX = Math.round(p.targetX * sx);
+      if (p.targetY != null) p.targetY = Math.round(p.targetY * sy);
+      if (p.targetW != null) p.targetW = Math.round(p.targetW * sx);
+      if (p.targetH != null) p.targetH = Math.round(p.targetH * sy);
+    }
   }
-  fs.renameSync(path.join(outDir, produced[0].f), rawVideo);
 
   const checkpointReport = buildCheckpointReport(checkpoints);
   const meta: RecordingMeta = {
@@ -591,7 +672,7 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
   writeRecordingArtifacts(outDir, meta);
 
   if (opts.useCache !== false) {
-    cache.putFile(key, rawVideo, '.webm');
+    cache.putFile(key, rawVideo, '.mp4');
     cache.put(key, JSON.stringify(meta), '.json');
   }
 

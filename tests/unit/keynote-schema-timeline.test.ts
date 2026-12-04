@@ -437,4 +437,19 @@ describe('scripted acts (one continuous take)', () => {
     expect(warpAt(pts, 4.5)).toBeCloseTo(3.25);
     expect(warpAt(pts, 6)).toBe(7);
   });
+
+  it('never leaves dead black gap frames between scripted acts or shots', () => {
+    const multiAct: Film = {
+      ...film([]),
+      acts: [
+        { id: 'open', kind: 'open', backdrop: 'night', script: '{a} Opening line.', shots: [{ id: 'a', type: 'title', text: 'Open', tone: 'gradient' }] },
+        { id: 'ch1', kind: 'chapter', backdrop: 'mist', script: '{b} Chapter one. {c} Next detail.', shots: [{ id: 'b', type: 'title', text: 'Chapter', tone: 'section' }, { id: 'c', type: 'stat', value: '0.8s', label: 'Fast' }] },
+        { id: 'close', kind: 'close', backdrop: 'night', script: '{d} Closing line.', shots: [{ id: 'd', type: 'endcard', title: 'Done' }] },
+      ],
+    };
+    const plan = planFilm(multiAct, { media: new Map(), telemetry: new Map(), clips: new Map() });
+    for (let t = 0; t < plan.duration - 0.05; t += 0.1) {
+      expect(frameAt(plan, t).length).toBeGreaterThanOrEqual(1);
+    }
+  });
 });

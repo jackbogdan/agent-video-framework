@@ -73,7 +73,9 @@ html, body {
   font-size: calc(var(--h) * 0.118);
   font-weight: var(--display-weight);
   letter-spacing: -0.035em;
-  line-height: 1.02;
+  line-height: 1.14;
+  padding: 0.08em 0.14em 0.18em 0.08em;
+  margin: -0.08em -0.14em -0.18em -0.08em;
   color: var(--ink);
 }
 .tone-gradient .title, .tone-gradient .phrase {
@@ -95,16 +97,18 @@ html, body {
   color: transparent;
 }
 .tone-section .eyebrow { display: none; }
-.w { display: inline-block; white-space: pre; will-change: transform, opacity, filter; }
+.w { display: inline-block; white-space: pre; will-change: transform, opacity, filter; padding: 0.04em 0.06em 0.12em 0.02em; margin: -0.04em -0.06em -0.12em -0.02em; }
 .phrase {
   position: absolute;
   font-size: calc(var(--h) * 0.13);
   font-weight: var(--display-weight);
   letter-spacing: -0.04em;
+  line-height: 1.14;
+  padding: 0.08em 0.14em 0.18em 0.08em;
 }
 
 /* ── Screen ─────────────────────────────────────────────────────────────── */
-.camera { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; }
+.camera { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; will-change: transform; backface-visibility: hidden; }
 .window {
   position: absolute;
   overflow: hidden;
@@ -168,8 +172,10 @@ html, body {
   font-synthesis: none;
   font-size: calc(var(--h) * 0.24);
   font-weight: var(--display-weight);
-  letter-spacing: -0.05em;
-  line-height: 1;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  padding: 0.06em 0.14em 0.12em 0.06em;
+  margin: -0.06em -0.14em -0.12em -0.06em;
   font-variant-numeric: tabular-nums;
   background: linear-gradient(100deg, var(--accent-a), var(--accent-b));
   -webkit-background-clip: text;

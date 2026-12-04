@@ -230,9 +230,14 @@ export function planFilm(film: Film, inputs: PlanInputs): FilmPlan {
         scripted.set(actIndex, sa);
         lines.push({ key: actKey(actIndex), at: round3(takeStart), duration: take.duration });
       }
+      const shotIdxInAct = act.shots.indexOf(shot);
       const own = shot.id ? sa.starts.get(shot.id) : undefined;
-      if (own != null) start = Math.max(prevEnd - (transition.duration ?? 0), own - (transition.duration ?? 0));
-      const later = act.shots.slice(act.shots.indexOf(shot) + 1).map(sh => (sh.id ? sa!.starts.get(sh.id) : undefined)).find(v => v != null);
+      if (own != null && shotIdxInAct > 0) {
+        const desired = own - (transition.duration ?? 0);
+        // Never leave a dead black gap past prevEnd; also never start before the previous shot's transition window
+        start = Math.min(prevEnd, Math.max(prevEnd - (transition.duration ?? 0), desired));
+      }
+      const later = act.shots.slice(shotIdxInAct + 1).map(sh => (sh.id ? sa!.starts.get(sh.id) : undefined)).find(v => v != null);
       duration = Math.max(0.6, (later ?? Math.max(sa.end, start + 0.6)) - start);
       const label = shot.id ? sa.take.cues.find(c => c.kind === 'label' && c.ref === shot.id) : undefined;
       if (label) labelAt = round3(Math.max(0, sa.takeStart + label.t - start));

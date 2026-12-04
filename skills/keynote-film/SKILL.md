@@ -37,12 +37,13 @@ Use whichever interface your agent host provides:
 
 ## Before anything
 
-1. **Read the project profile.** Look for `KEYNOTE.md` in the project (root, `docs/`, or a
-   `keynotes/` folder). It names the brand (fonts, icon, colours, brand backdrop), the voice,
-   how to open the product for recording (a seeded demo or fixture account, never live user
-   data), the capture flows, and the set. If there is none, write one with the user from
-   `references/project-profile.md` (or `examples/KEYNOTE.example.md`) and save it before
-   producing anything.
+1. **Inspect the repo's brand & profile.** Look for `KEYNOTE.md` in the project (root, `docs/`, or a
+   `keynotes/` folder) AND inspect the target codebase's design tokens (CSS variables, Tailwind theme,
+   fonts, icon/logo, light/dark polarity). The built-in keynote styles are a starting baseline, NOT a
+   fixed house look — always set `film.theme` (`accentA`, `accentB`, `accentC`, `font`, `display`),
+   appropriate shot `backdrop`s, and `subtitleTheme` so the film is unmistakably on-brand for that
+   product. If there is no `KEYNOTE.md`, write one with the user from `references/project-profile.md`
+   (or `examples/KEYNOTE.example.md`) and save it before producing anything.
 2. **Collect the update.** Release notes, changelog, or merged work since the last release.
    Every claim and number in the film comes from there.
 3. **Scratch outside the repo:** `~/.cache/agent-video-framework/keynote-sets/<project>/<version>/`.

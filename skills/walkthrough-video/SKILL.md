@@ -108,7 +108,10 @@ avf record script.json out/ --narrate --karaoke
 avf record script.json out/ --narrate --no-subtitles
 ```
 Narration is opt-in (`--narrate`) and requires `ELEVENLABS_API_KEY` on cache misses (cached lines replay offline).
-When `--narrate` is enabled, burned subtitles default to **on** using the baseline **dark background box / white text** treatment (`BorderStyle=3`, `#000000` @ 78% opacity, `#FFFFFF` bold text) so captions stay legible over both light and dark UIs. Users can override the preset or individual tokens in `script.json` (`"subtitles": { ... }`), CLI flags, or `subtitleTheme` in `avf_record_walkthrough`.
+When `--narrate` is enabled, burned subtitles default to **on** using an un-outlined **dark translucent box / thin white text** treatment (`rgba(0,0,0,0.78)`, `#FFFFFF`, `bold: false`, up to 2 balanced lines with logical sentence/clause splits and no single-word orphan cues).
+
+### Adapt to the product's brand
+Treat the default styling as a clean baseline — before finalizing a video for any repository, inspect its design system (brand colors, fonts, light/dark polarity) and customize `"subtitles"` in `script.json` (or `--subtitle-theme` / `subtitleTheme` in `avf_record_walkthrough`) so captions match the product.
 
 Inspect outputs (`out/checkpoints/*.png`, final `.mp4` duration, and first/middle/last frames via ffmpeg) to confirm:
 - Opening state is hydrated and clean.

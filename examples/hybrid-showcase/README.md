@@ -11,20 +11,28 @@ A **middle tier** between a plain screen walkthrough and a full Apple-style keyn
 From the repository root (after `npm install && npm run build`):
 
 ```bash
-# Fast preview render (960x540 @ 15fps, silent — no API keys required)
+# Full 1920x1080 @ 30fps render with Retina UI capture, smooth zooms/pans, and dark-box subtitles
 npm run example:hybrid
 
-# Full 1080p @ 30fps render
-node examples/hybrid-showcase/run.mjs --full
+# Fast half-res preview draft (960x540 @ 15fps)
+npm run example:hybrid:preview
 
 # Full 1080p with ElevenLabs voiceover (requires ELEVENLABS_API_KEY)
-node examples/hybrid-showcase/run.mjs --full --narrate
+node examples/hybrid-showcase/run.mjs --narrate
 ```
 
 Outputs are written under `examples/hybrid-showcase/out/film/`:
-- `pulsedeploy-2.5-hybrid-showcase.mp4` — the final stitched video
-- `pulsedeploy-2.5-hybrid-showcase.sheet.jpg` — contact sheet for fast visual review
-- `pulsedeploy-2.5-hybrid-showcase.vtt` — timed WebVTT captions (when narrated)
+- `pulsedeploy-2-5-hybrid-showcase.mp4` — the final stitched video
+- `pulsedeploy-2-5-hybrid-showcase.sheet.jpg` — contact sheet for fast visual review
+- `pulsedeploy-2-5-hybrid-showcase.vtt` — timed WebVTT captions
+
+## Make it on-brand for your product
+
+The included styling is a **starting baseline** — adapt it to match the repository you are
+recording:
+- **Brand palette & typography**: set `"theme": { "accentA", "accentB", "accentC", "font", "display" }` in `film.json` from the target repo's CSS variables or Tailwind config.
+- **Backdrop polarity**: pick per-act/per-shot `backdrop` (`night`, `graphite`, `paper`, `mist`, `dawn`, `mint`, `lilac`, `sky`) to complement your app's light or dark UI.
+- **Subtitle theme**: defaults to an un-outlined dark translucent box (`rgba(0,0,0,0.78)`) with thin white text, up to 2 balanced lines, and logical sentence/clause splits. Override via `--subtitle-theme` or `subtitleTheme` (`preset`, `backgroundColor`, `backgroundOpacity`, `textColor`, `fontFamily`, `fontSize`, `bold`, `borderRadius`).
 
 ## How it works
 
