@@ -485,9 +485,11 @@
   let bentoSeq = 0;
 
   function motionBento(root, s) {
-    const isDark = s.data.tone === 'dark';
+    const isEditorial = film.theme?.surfaceStyle === 'editorial';
+    const isDark = s.data.tone ? s.data.tone === 'dark' : film.theme?.mode === 'dark';
     flat(root, isDark ? 'bento-dark' : 'bento');
     if (isDark) root.classList.add('bento-dark');
+    if (isEditorial) root.classList.add('bento-editorial');
     const W = film.canvas.width, H = film.canvas.height;
     const cam = el('div', 'pick-cam', root);
     const grid = el('div', 'bento-grid', cam);
@@ -524,6 +526,15 @@
           t.classList.add('bento-k-brand');
           o.bg = el('img', 'bento-hero-bg', t); o.vid = vid;
           el('div', 'bento-hero-veil', t);
+        } else if (isEditorial) {
+          t.classList.add('bento-k-editorial-hero');
+          t.style.background = color;
+          // Crisp architectural geometric motif (quarter-circle + grid corner) instead of blurry SaaS gradient
+          const geo = svgEl('svg', { class: 'bento-hero-geo', viewBox: '0 0 400 400', preserveAspectRatio: 'none' }, t);
+          svgEl('path', { d: 'M 400 0 L 400 180 A 180 180 0 0 1 220 0 Z', fill: color2, opacity: '0.26' }, geo);
+          svgEl('path', { d: 'M 0 400 L 0 250 A 150 150 0 0 1 150 400 Z', fill: '#000000', opacity: '0.12' }, geo);
+          svgEl('line', { x1: 0, y1: 120, x2: 400, y2: 120, stroke: 'rgba(255,255,255,0.16)', 'stroke-width': '1' }, geo);
+          svgEl('line', { x1: 120, y1: 0, x2: 120, y2: 400, stroke: 'rgba(255,255,255,0.16)', 'stroke-width': '1' }, geo);
         } else {
           t.style.background = `linear-gradient(135deg, ${color}, ${color2})`;
           el('div', 'bento-hero-grid', t);
@@ -1056,7 +1067,14 @@
         return () => {};
       }
       const section = s.data.tone === 'section';
-      backdrop(root, section ? 'paper' : s.backdrop);
+      const useBrandBackdrop = Boolean(film.theme?.background) || s.backdrop === 'brand';
+      backdrop(root, section ? (useBrandBackdrop ? s.backdrop : 'paper') : s.backdrop);
+      if (film.theme?.surfaceStyle === 'editorial') {
+        const bar = el('div', 'editorial-accent-bar', root);
+        el('span', 'ea-1', bar);
+        el('span', 'ea-2', bar);
+        el('span', 'ea-3', bar);
+      }
       const c = el('div', `center tone-${s.data.tone || 'ink'}`, root);
       const eyebrow = s.data.eyebrow ? el('div', 'eyebrow', c, s.data.eyebrow) : null;
       const title = el('div', 'title', c);
@@ -1070,6 +1088,12 @@
 
     words(root, s) {
       backdrop(root, s.backdrop);
+      if (film.theme?.surfaceStyle === 'editorial') {
+        const bar = el('div', 'editorial-accent-bar', root);
+        el('span', 'ea-1', bar);
+        el('span', 'ea-2', bar);
+        el('span', 'ea-3', bar);
+      }
       const c = el('div', `center tone-${s.data.tone || 'ink'}`, root);
       const per = s.duration / s.data.phrases.length;
       const phrases = s.data.phrases.map((p) => {
@@ -1403,6 +1427,12 @@
     endcard(root, s) {
       if (s.devices) return releaseCard(root, s);
       backdrop(root, s.backdrop);
+      if (film.theme?.surfaceStyle === 'editorial') {
+        const bar = el('div', 'editorial-accent-bar', root);
+        el('span', 'ea-1', bar);
+        el('span', 'ea-2', bar);
+        el('span', 'ea-3', bar);
+      }
       const c = el('div', 'center tone-ink', root);
       const title = el('div', 'end-title', c);
       const words = splitWords(title, s.data.title);
@@ -1416,7 +1446,9 @@
     },
 
     recap(root, s) {
-      backdrop(root, 'night');
+      const lightRecap = film.theme?.mode === 'light';
+      backdrop(root, lightRecap ? 'brand' : 'night');
+      if (lightRecap) root.classList.add('recap-light');
       const items = s.recap.map((r) => {
         const item = el('div', 'recap-item', root);
         const frame = el('div', 'recap-frame', item);
@@ -1445,6 +1477,7 @@
   }
 
   function sliceGradients() {
+    if (film?.theme?.surfaceStyle === 'editorial') return;
     document.querySelectorAll('.tone-gradient .title, .tone-gradient .phrase').forEach((line) => {
       const box = line.getBoundingClientRect();
       const k = line.offsetWidth ? box.width / line.offsetWidth : 1;
@@ -1464,24 +1497,46 @@
   window.__keynoteInit = (spec) => {
     film = spec;
     const root = document.getElementById('film');
-    document.documentElement.style.setProperty('--w', `${spec.canvas.width}px`);
-    document.documentElement.style.setProperty('--h', `${spec.canvas.height}px`);
-    if (spec.theme?.font) document.documentElement.style.setProperty('--font', spec.theme.font);
-    if (spec.theme?.ink) document.documentElement.style.setProperty('--ink', spec.theme.ink);
-    if (spec.theme?.accent || spec.theme?.accentA) document.documentElement.style.setProperty('--accent-a', spec.theme.accentA || spec.theme.accent);
-    if (spec.theme?.accentB) document.documentElement.style.setProperty('--accent-b', spec.theme.accentB);
-    if (spec.theme?.accentC) document.documentElement.style.setProperty('--accent-c', spec.theme.accentC);
-    if (spec.theme?.display) {
-      document.documentElement.style.setProperty('--display', spec.theme.display);
-      document.documentElement.style.setProperty('--display-weight', String(spec.theme.displayWeight ?? spec.theme.fonts?.[0]?.weight ?? 500));
+    const docEl = document.documentElement;
+    const theme = spec.theme || {};
+    const isDarkTheme = theme.mode === 'dark';
+    const surfaceStyle = theme.surfaceStyle || 'apple';
+    docEl.classList.add(`style-${surfaceStyle}`, `theme-${isDarkTheme ? 'dark' : 'light'}`);
+    docEl.style.setProperty('--w', `${spec.canvas.width}px`);
+    docEl.style.setProperty('--h', `${spec.canvas.height}px`);
+    if (theme.font) docEl.style.setProperty('--font', theme.font);
+    if (theme.mono) docEl.style.setProperty('--mono', theme.mono);
+    if (theme.ink) {
+      docEl.style.setProperty('--ink', theme.ink);
+      docEl.style.setProperty('--brand-ink', theme.ink);
     }
-    const faces = (spec.theme?.fonts || []).map((f) => {
+    if (theme.inkSoft) {
+      docEl.style.setProperty('--ink-soft', theme.inkSoft);
+      docEl.style.setProperty('--brand-ink-soft', theme.inkSoft);
+    }
+    if (theme.background) docEl.style.setProperty('--brand-bg', theme.background);
+    if (theme.surface) docEl.style.setProperty('--brand-surface', theme.surface);
+    if (theme.surfaceAlt) docEl.style.setProperty('--brand-surface-alt', theme.surfaceAlt);
+    if (theme.border) docEl.style.setProperty('--brand-border', theme.border);
+    if (theme.radius != null) {
+      docEl.style.setProperty('--brand-radius', typeof theme.radius === 'number' ? `${theme.radius}px` : String(theme.radius));
+    }
+    if (theme.accent || theme.accentA) docEl.style.setProperty('--accent-a', theme.accentA || theme.accent);
+    if (theme.accentB) docEl.style.setProperty('--accent-b', theme.accentB);
+    if (theme.accentC) docEl.style.setProperty('--accent-c', theme.accentC);
+    if (theme.accentD) docEl.style.setProperty('--accent-d', theme.accentD);
+    if (theme.display) {
+      docEl.style.setProperty('--display', theme.display);
+      docEl.style.setProperty('--display-weight', String(theme.displayWeight ?? theme.fonts?.[0]?.weight ?? 500));
+    }
+    const faces = (theme.fonts || []).map((f) => {
       const face = new FontFace(f.family, `url(${f.src})`, { weight: String(f.weight ?? 400), style: f.style || 'normal' });
       document.fonts.add(face);
       return face.load();
     });
     for (const s of spec.shots) {
-      const node = el('div', `shot shot-${s.type}${DARK.has(s.backdrop) ? ' dark' : ''}`, root);
+      const shotDark = DARK.has(s.backdrop) || (s.backdrop === 'brand' && isDarkTheme);
+      const node = el('div', `shot shot-${s.type}${shotDark ? ' dark' : ''}`, root);
       const draw = builders[s.type](node, s);
       shots.set(s.index, { node, draw, spec: s });
     }

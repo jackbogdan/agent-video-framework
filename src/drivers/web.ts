@@ -629,6 +629,13 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
     })();
 
     log(`  Recording ${script.segments.length} segments (2x Retina, interactions only)`);
+    stateLog.push({
+      actionIndex: -1,
+      actionType: 'init',
+      timestamp: 0,
+      url: page.url(),
+      title: await page.title().catch(() => ''),
+    });
     let actionCounter = 0;
     for (let si = 0; si < script.segments.length; si++) {
       const segment = script.segments[si];

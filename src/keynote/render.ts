@@ -105,6 +105,7 @@ export function loadAndVerifyTelemetry(
   const timeline = readJson(`${base}.timeline.json`) as Timeline | null;
   const rawTimings = readJson(`${base}.raw.timing.json`);
   const defaultTimings = readJson(`${base}.timing.json`);
+  const stateLog = readJson(isRaw ? `${base}.raw.state-log.json` : `${base}.state-log.json`) ?? readJson(`${base}.state-log.json`);
   const track = readJson(`${base}.pointer.json`);
 
   let timings: unknown;
@@ -152,6 +153,7 @@ export function loadAndVerifyTelemetry(
   return {
     positions,
     timings: timings as ActionTimingEntry[],
+    ...(Array.isArray(stateLog) ? { stateLog } : {}),
     ...(Array.isArray(track) ? { track } : {}),
   };
 }

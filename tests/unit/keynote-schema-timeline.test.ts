@@ -182,6 +182,35 @@ describe('virtual camera', () => {
       prevCy = cam.cy;
     }
   });
+
+  it('zooms out to wide and holds a beat of context after page navigation before zooming into the next target', () => {
+    const navTelemetry: Telemetry = {
+      positions: [
+        { actionIndex: 2, x: 1100, y: 500, targetX: 980, targetY: 460, targetW: 240, targetH: 80 },
+        { actionIndex: 5, x: 420, y: 680, targetX: 340, targetY: 650, targetW: 160, targetH: 60 },
+      ],
+      timings: [
+        { actionIndex: 2, segmentIndex: 1, actionType: 'click', startTime: 2.0, endTime: 3.0, pointerArriveTime: 2.5, triggerTime: 2.8 },
+        { actionIndex: 4, segmentIndex: 1, actionType: 'wait', startTime: 3.0, endTime: 5.5 },
+        { actionIndex: 5, segmentIndex: 1, actionType: 'click', startTime: 5.5, endTime: 7.0, pointerArriveTime: 6.4, triggerTime: 6.7 },
+      ],
+      stateLog: [
+        { actionIndex: -1, actionType: 'init', timestamp: 0, url: 'http://localhost:5173/' },
+        { actionIndex: 2, actionType: 'click', timestamp: 2.9, url: 'http://localhost:5173/r/commons' },
+        { actionIndex: 5, actionType: 'click', timestamp: 6.8, url: 'http://localhost:5173/r/commons' },
+      ],
+    };
+    const f = film([{ type: 'screen', src: 'a.mp4', frame: 'window', duration: 9 }]);
+    const plan = planFilm(f, { media: new Map([[1, { width: 1440, height: 900, duration: 9 }]]), telemetry: new Map([[1, navTelemetry]]), clips: new Map() });
+    const keys = plan.shots[1].camera!;
+    // wide(0) -> zoom(action 2) -> wide context beat after nav -> zoom(action 5) -> wide(end)
+    expect(keys.length).toBeGreaterThanOrEqual(4);
+    expect(keys[1].state.z).toBeGreaterThan(1.2);
+    expect(keys[2].state.z).toBeCloseTo(1, 3);
+    expect(keys[3].state.z).toBeGreaterThan(1.2);
+    // Ensure a real context hold beat exists between pulling wide and zooming into action 5
+    expect(keys[3].at - (keys[2].at + keys[2].ease)).toBeGreaterThanOrEqual(0.8);
+  });
 });
 
 describe('cursor', () => {

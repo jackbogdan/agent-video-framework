@@ -26,9 +26,18 @@ export interface TelemetryPosition {
   targetH?: number;
 }
 
+export interface TelemetryStateEntry {
+  actionIndex: number;
+  actionType: string;
+  timestamp: number;
+  url?: string;
+  title?: string;
+}
+
 export interface Telemetry {
   positions: TelemetryPosition[];
   timings: ActionTimingEntry[];
+  stateLog?: TelemetryStateEntry[];
   track?: Array<{ t: number; x: number; y: number; down?: number }>;
 }
 
@@ -289,7 +298,7 @@ export function planFilm(film: Film, inputs: PlanInputs): FilmPlan {
       actId: act.id,
       id: shot.id || `${act.id}-${index}`,
       shot,
-      backdrop: shot.backdrop || act.backdrop || 'paper',
+      backdrop: shot.backdrop || act.backdrop || (film.theme?.background ? 'brand' : 'paper'),
       transition,
       start: round3(start),
       end: round3(start + duration),
@@ -473,6 +482,39 @@ function targetBoxOf(p: TelemetryPosition, media: MediaFacts): Rect {
   };
 }
 
+function normalizeRoute(url: string | undefined): string {
+  if (!url) return '';
+  try {
+    const u = new URL(url);
+    u.searchParams.delete('recording');
+    return `${u.pathname}${u.search}${u.hash}`;
+  } catch {
+    return url;
+  }
+}
+
+function detectContextResetActions(telemetry: Telemetry): Set<number> {
+  const resets = new Set<number>();
+  const stateLog = [...(telemetry.stateLog || [])].sort((a, b) => a.actionIndex - b.actionIndex);
+  let prevRoute: string | null = null;
+  for (const entry of stateLog) {
+    const route = normalizeRoute(entry.url);
+    if (entry.actionIndex >= 0 && prevRoute != null && route && route !== prevRoute) {
+      resets.add(entry.actionIndex);
+    }
+    if (route) prevRoute = route;
+  }
+  for (const t of telemetry.timings) {
+    if (t.actionType === 'navigate' || t.actionType === 'scroll') {
+      resets.add(t.actionIndex);
+    }
+  }
+  return resets;
+}
+
+const CONTEXT_PULL_EASE = 0.75;
+const CONTEXT_BEAT_HOLD = 0.85;
+
 function resolveCamera(
   spec: 'auto' | 'wide' | 'full' | CameraKey[],
   canvas: Canvas,
@@ -496,29 +538,65 @@ function resolveCamera(
   if (!telemetry) return keys;
   const from = planned.source?.from ?? 0;
   const byIndex = new Map(telemetry.timings.map(t => [t.actionIndex, t]));
+  const contextResets = detectContextResetActions(telemetry);
   const targets = telemetry.positions
     .map(p => ({ p, timing: byIndex.get(p.actionIndex) }))
     .filter(x => x.timing)
     .sort((a, b) => a.timing!.startTime - b.timing!.startTime);
-  for (const { p, timing } of targets) {
+
+  let contextHoldUntil = 0;
+  for (let ti = 0; ti < targets.length; ti++) {
+    const { p, timing } = targets[ti];
     const land = (timing!.pointerArriveTime ?? timing!.startTime + 0.45) - from;
+    const triggerLocal = (timing!.triggerTime ?? timing!.endTime) - from;
     const last = keys[keys.length - 1];
     const box = targetBoxOf(p, media);
-    if (last.state.z > 1.001 && insideView(canvas, win, media, last.state, box, 0.65)) continue;
-    const at = Math.max(last.at + (keys.length > 1 ? MIN_KEY_GAP : 0), land - 0.85, ESTABLISH);
-    if (at > planned.duration - 0.8) break;
-    const key = mk(at, box, 0.95);
-    if (Math.abs(key.state.z - last.state.z) < 0.05 && Math.hypot(key.state.cx - last.state.cx, key.state.cy - last.state.cy) < 40) continue;
-    keys.push(key);
+
+    const alreadyFramed = last.state.z > 1.001 && insideView(canvas, win, media, last.state, box, 0.65);
+    if (!alreadyFramed) {
+      const minStart = Math.max(last.at + (keys.length > 1 ? MIN_KEY_GAP : 0), contextHoldUntil, ESTABLISH);
+      const at = Math.max(minStart, land - 0.85);
+      const skipLateZoom = last.state.z <= 1.05 && at > land - 0.15;
+      if (!skipLateZoom && at <= planned.duration - 0.8) {
+        const key = mk(at, box, 0.95);
+        if (Math.abs(key.state.z - last.state.z) >= 0.05 || Math.hypot(key.state.cx - last.state.cx, key.state.cy - last.state.cy) >= 40) {
+          keys.push(key);
+        }
+      }
+    }
+
+    // After a navigation, route/tab switch, checkpoint boundary, scroll, or long pause,
+    // pull out to wide and sit on a clear beat of context before focusing on the next target.
+    const cur = keys[keys.length - 1];
+    const next = targets[ti + 1];
+    if (cur.state.z > 1.05 && next) {
+      const nextLand = (next.timing!.pointerArriveTime ?? next.timing!.startTime + 0.45) - from;
+      const betweenReset = telemetry.timings.some(
+        t => t.actionIndex > timing!.actionIndex && t.actionIndex < next.timing!.actionIndex
+          && (t.actionType === 'checkpoint' || t.actionType === 'scroll' || t.actionType === 'navigate'),
+      );
+      const needsContextBeat =
+        contextResets.has(timing!.actionIndex)
+        || betweenReset
+        || (nextLand - triggerLocal >= 2.6);
+      if (needsContextBeat) {
+        const pullAt = Math.max(cur.at + cur.ease + 0.12, triggerLocal + 0.32);
+        if (pullAt < planned.duration - 0.6 && nextLand - pullAt >= 1.35) {
+          keys.push(mk(pullAt, 'wide', CONTEXT_PULL_EASE));
+          contextHoldUntil = pullAt + CONTEXT_PULL_EASE + CONTEXT_BEAT_HOLD;
+        }
+      }
+    }
   }
+
   const lastActionEnd = targets.length
-    ? (targets[targets.length - 1].timing!.endTime - from)
+    ? ((targets[targets.length - 1].timing!.triggerTime ?? targets[targets.length - 1].timing!.endTime) - from)
     : 0;
   const lastKey = keys[keys.length - 1];
   if (keys.length > 1 && lastKey.state.z > 1.05 && planned.duration - lastActionEnd >= 0.9) {
-    const pullAt = Math.max(lastKey.at + lastKey.ease + 0.35, lastActionEnd + 0.25);
+    const pullAt = Math.max(lastKey.at + lastKey.ease + 0.25, lastActionEnd + 0.3);
     if (pullAt < planned.duration - 0.5) {
-      keys.push(mk(pullAt, 'wide', 0.95));
+      keys.push(mk(pullAt, 'wide', 0.85));
     }
   }
   return keys;

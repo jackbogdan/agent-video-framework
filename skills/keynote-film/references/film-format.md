@@ -10,14 +10,31 @@ this page is the working subset the runbook uses. Lint with `render.sh FILM.json
 {
   "format": "keynote", "title": "Product v2",
   "canvas": { "width": 1920, "height": 1080, "fps": 30 },
-  "theme": { "font": "Inter, sans-serif", "display": "'Brand Display', Inter, sans-serif",
-             "fonts": [{ "family": "Brand Display", "src": "/abs/path/display-bold.woff2", "weight": 700 }] },
+  "theme": {
+    "mode": "light",
+    "surfaceStyle": "editorial",
+    "background": "#F5F1E8",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#EAE4D7",
+    "ink": "#171614",
+    "inkSoft": "#585550",
+    "border": "#D4CEC1",
+    "radius": 0,
+    "accentA": "#F05336",
+    "accentB": "#2C4DE0",
+    "accentC": "#2E8064",
+    "font": "Instrument Sans, sans-serif",
+    "display": "Bricolage Grotesque, sans-serif",
+    "mono": "JetBrains Mono, monospace",
+    "fonts": [{ "family": "Bricolage Grotesque", "src": "fonts/display-bold.woff2", "weight": 700 }]
+  },
   "voice": { "voiceId": "<ElevenLabs voice id>", "modelId": "eleven_v4" },
   "music": { "cues": [{ "src": "/abs/open.mp3", "at": "start", "gainDb": -3 },
                       { "src": "/abs/outro.mp3", "at": "end", "gainDb": -3, "endPad": 0.2 }], "duckDb": 12 },
   "acts": [ … ]
 }
 ```
+Use `"backdrop": "brand"` on acts/shots so intro, words, section titles, stats, recap, and endcard all render on the product's actual `theme.background` / `theme.mode` / `theme.surfaceStyle` instead of generic Apple dark/light backdrops. Omit `bento.tone` to inherit `theme.mode` automatically.
 
 ## Acts and the script
 

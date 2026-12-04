@@ -1,4 +1,4 @@
-export type BackdropName = 'paper' | 'mist' | 'dawn' | 'mint' | 'lilac' | 'sky' | 'graphite' | 'night';
+export type BackdropName = 'brand' | 'paper' | 'mist' | 'dawn' | 'mint' | 'lilac' | 'sky' | 'graphite' | 'night';
 
 export type TransitionType = 'cut' | 'dissolve' | 'blur' | 'rise' | 'zoom' | 'through';
 
@@ -270,15 +270,25 @@ export interface Film {
   title: string;
   canvas?: { width?: number; height?: number; fps?: number };
   theme?: {
+    mode?: 'light' | 'dark';
+    background?: string;
+    surface?: string;
+    surfaceAlt?: string;
+    ink?: string;
+    inkSoft?: string;
+    border?: string;
+    radius?: number | string;
+    surfaceStyle?: 'editorial' | 'apple' | 'glass';
     displayWeight?: number;
     font?: string;
     display?: string;
+    mono?: string;
     fonts?: Array<{ family: string; src: string; weight?: number; style?: string }>;
-    ink?: string;
     accent?: string;
     accentA?: string;
     accentB?: string;
     accentC?: string;
+    accentD?: string;
   };
   voice?: {
     voiceId?: string;
@@ -295,7 +305,7 @@ export interface Film {
 
 export const SHOT_TYPES: ShotType[] = ['title', 'words', 'screen', 'lift', 'stat', 'wall', 'presenter', 'endcard', 'recap', 'demo', 'stage', 'macro', 'clip', 'motion'];
 export const WALL_TYPES = ['title', 'words', 'stat', 'lift', 'wall', 'endcard', 'screen'] as const;
-export const BACKDROPS: BackdropName[] = ['paper', 'mist', 'dawn', 'mint', 'lilac', 'sky', 'graphite', 'night'];
+export const BACKDROPS: BackdropName[] = ['brand', 'paper', 'mist', 'dawn', 'mint', 'lilac', 'sky', 'graphite', 'night'];
 export const TRANSITIONS: TransitionType[] = ['cut', 'dissolve', 'blur', 'rise', 'zoom', 'through'];
 
 export interface FilmIssue {
@@ -395,6 +405,9 @@ export function validateFilm(raw: unknown): { ok: boolean; issues: FilmIssue[] }
         const plainTextTiles = shot.items.filter(it => (!it.kind || it.kind === 'text') && !it.icon && !it.img && !it.video);
         if (plainTextTiles.length >= 2) {
           style(`${sp}.items`, 'bento has multiple plain text tiles; visualize each box with animated on-brand kinds (gauge, pulse, nodes, bars, flow, chips, diff, search, marquee, ui, icon)');
+        }
+        if (film.theme?.mode === 'light' && shot.tone === 'dark') {
+          style(`${sp}.tone`, 'bento tone is "dark" while film.theme.mode is "light"; match the product polarity unless intentional');
         }
       }
       if (shot.type === 'demo') {
