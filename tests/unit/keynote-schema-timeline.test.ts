@@ -155,6 +155,33 @@ describe('virtual camera', () => {
     expect(mid.z).toBeGreaterThan(1);
     expect(mid.z).toBeLessThan(keys[1].state.z);
   });
+
+  it('zooms smoothly across an infinite canvas toward corner targets without stalling on screen edges', () => {
+    const cornerTelemetry: Telemetry = {
+      positions: [{ actionIndex: 1, x: 1360, y: 52, targetX: 1300, targetY: 35, targetW: 114, targetH: 35 }],
+      timings: [{ actionIndex: 1, segmentIndex: 0, actionType: 'click', startTime: 2.0, endTime: 2.8, pointerArriveTime: 2.5, triggerTime: 2.7 }],
+    };
+    const f = film([{ type: 'screen', src: 'a.mp4', frame: 'window' }]);
+    const plan = planFilm(f, { media: new Map([[1, media]]), telemetry: new Map([[1, cornerTelemetry]]), clips: new Map() });
+    const shot = plan.shots[1];
+    const k1 = shot.camera![1];
+    // Corner target zooms past the hard edge clamp so the window floats naturally on the backdrop
+    const hardClamped = clampCamera(canvas, shot.window!, k1.state);
+    expect(k1.state.cx).toBeGreaterThan(hardClamped.cx + 50);
+    expect(k1.state.cy).toBeLessThan(hardClamped.cy - 50);
+
+    // Every sample during the ease moves strictly monotonically from the very start (no low-z edge stall)
+    let prevCx = 960;
+    let prevCy = 540;
+    for (let frac = 0.1; frac <= 0.9; frac += 0.1) {
+      const t = shot.start + Math.max(0, k1.at - 0.2 + k1.ease * frac);
+      const cam = frameAt(plan, t)[0].camera!;
+      expect(cam.cx).toBeGreaterThan(prevCx);
+      expect(cam.cy).toBeLessThan(prevCy);
+      prevCx = cam.cx;
+      prevCy = cam.cy;
+    }
+  });
 });
 
 describe('cursor', () => {

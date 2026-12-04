@@ -307,7 +307,7 @@ export function planFilm(film: Film, inputs: PlanInputs): FilmPlan {
     if (shot.type === 'screen' && media) {
       const win = windowRect(canvas, media, shot.frame === 'none' ? 0.9 : 0.8);
       planned.window = win;
-      planned.camera = resolveCamera(shot.camera ?? 'auto', canvas, win, media, planned, telemetry, MAX_ZOOM);
+      planned.camera = resolveCamera(shot.camera ?? 'auto', canvas, win, media, planned, telemetry, MAX_ZOOM, shot.frame !== 'none');
       if (shot.cursor !== false && telemetry) planned.cursor = cursorPath(telemetry, planned.source!.from);
     }
     if (shot.type === 'demo' && media) {
@@ -316,7 +316,7 @@ export function planFilm(film: Film, inputs: PlanInputs): FilmPlan {
       planned.window = win;
       planned.camera = laptop
         ? laptopCamera(canvas, win, media, planned, telemetry)
-        : resolveCamera(shot.camera ?? 'auto', canvas, win, media, planned, telemetry, DEMO_MAX_ZOOM);
+        : resolveCamera(shot.camera ?? 'auto', canvas, win, media, planned, telemetry, DEMO_MAX_ZOOM, false);
       if (shot.cursor !== false && telemetry) planned.cursor = cursorPath(telemetry, planned.source!.from);
     }
 
@@ -437,6 +437,28 @@ export function clampCamera(canvas: Canvas, win: Rect, state: CameraState): Came
   };
 }
 
+/**
+ * Infinite-canvas framing for windowed screen recordings: lets the zoomed window glide
+ * smoothly over the backdrop with generous margin around corner targets rather than
+ * pinning the window's edges flush against the viewport border.
+ */
+export function canvasCamera(canvas: Canvas, win: Rect, state: CameraState, marginFrac = 0.16): CameraState {
+  if (state.z <= 1.001) return { z: state.z, cx: canvas.width / 2, cy: canvas.height / 2 };
+  const axis = (c: number, lo: number, len: number, view: number) => {
+    const half = view / 2 / state.z;
+    const pad = (view * marginFrac) / state.z;
+    const minC = lo + half - pad;
+    const maxC = lo + len - half + pad;
+    if (minC >= maxC) return lo + len / 2;
+    return clamp(c, minC, maxC);
+  };
+  return {
+    z: state.z,
+    cx: axis(state.cx, win.x, win.w, canvas.width),
+    cy: axis(state.cy, win.y, win.h, canvas.height),
+  };
+}
+
 function targetBoxOf(p: TelemetryPosition, media: MediaFacts): Rect {
   if (p.targetW && p.targetH) {
     return { x: p.targetX!, y: p.targetY!, w: p.targetW, h: p.targetH };
@@ -459,11 +481,13 @@ function resolveCamera(
   planned: PlannedShot,
   telemetry: Telemetry | undefined,
   maxZoom: number,
+  infiniteCanvas = true,
 ): ResolvedCameraKey[] {
+  const frame = (state: CameraState) => (infiniteCanvas ? canvasCamera(canvas, win, state) : clampCamera(canvas, win, state));
   const mk = (at: number, focus: Rect | 'wide' | 'full', ease = 1.1): ResolvedCameraKey => ({
     at: round3(at),
     ease,
-    state: clampCamera(canvas, win, focusState(canvas, win, media, focus, maxZoom)),
+    state: frame(focusState(canvas, win, media, focus, maxZoom)),
   });
   if (spec === 'wide' || spec === 'full') return [mk(0, spec, 0)];
   if (Array.isArray(spec)) return spec.map(k => mk(k.at, k.focus, k.ease ?? 1.1)).sort((a, b) => a.at - b.at);
@@ -525,10 +549,13 @@ export function cameraAt(keys: ResolvedCameraKey[], t: number): CameraState {
 }
 
 function lerpState(a: CameraState, b: CameraState, p: number): CameraState {
+  const z = Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * p);
+  // Projective-linear pan weight so screen-space trajectory stays straight during simultaneous zoom + pan
+  const u = Math.abs(b.z - a.z) > 1e-4 ? (1 / a.z - 1 / z) / (1 / a.z - 1 / b.z) : p;
   return {
-    z: Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * p),
-    cx: a.cx + (b.cx - a.cx) * p,
-    cy: a.cy + (b.cy - a.cy) * p,
+    z,
+    cx: a.cx + (b.cx - a.cx) * u,
+    cy: a.cy + (b.cy - a.cy) * u,
   };
 }
 
@@ -662,7 +689,9 @@ export function frameAt(plan: FilmPlan, t: number): LayerState[] {
       layer.sourceTime = round3(clamp(s.source.from + srcLocal, s.source.from, s.source.to));
     }
     if (s.camera && s.window) {
-      layer.camera = clampCamera(plan.canvas, s.window, cameraAt(s.camera, srcLocal + CAMERA_PREROLL));
+      // Interpolate directly between resolved keyframes without mid-flight edge clamping
+      // so zooms glide smoothly across the canvas instead of stalling/anchoring on screen edges.
+      layer.camera = cameraAt(s.camera, srcLocal + CAMERA_PREROLL);
     }
     if (s.cursor) layer.cursor = cursorAt(s.cursor, srcLocal);
     layers.push(layer);
