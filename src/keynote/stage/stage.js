@@ -194,7 +194,7 @@
         cursor.style.display = 'none';
         if (ripple) ripple.style.display = 'none';
       }
-      const f = clamp(Math.round(layer.sourceTime * s.media.fps) - Math.round((s.data.from || 0) * s.media.fps), 0, s.media.frameCount - 1);
+      const f = clamp(Math.round((layer.sourceTime - (s.data.from || 0)) * s.media.fps), 0, s.media.frameCount - 1);
       return setFrame(img, frameUrl(s.media, f));
     };
   }
@@ -854,30 +854,29 @@
         const p = lt - o.at - 0.14;
         if (o.kind === 'hero') {
           if (o.bg) pending.push(setFrame(o.bg, frameUrl(o.vid, clamp(Math.round(lt * o.vid.fps), 0, o.vid.frameCount - 1))));
-          else o.t.style.backgroundPosition = `${50 + 28 * Math.sin(lt * 0.45)}% ${50 + 18 * Math.cos(lt * 0.35)}%`;
+          else o.t.style.backgroundPosition = '50% 50%';
           if (o.rings) {
+            const settle = kease(clamp(p / 1.15, 0, 1));
             o.rings.forEach((rg, ri) => {
-              const deg = lt * rg.speed + ri * 40;
-              const pulse = 1 + 0.025 * Math.sin(lt * 1.4 + ri * 1.1);
-              rg.g.setAttribute('transform', `translate(210 210) rotate(${deg.toFixed(2)}) scale(${pulse.toFixed(4)}) translate(-210 -210)`);
+              const deg = ri * 42 + (ri % 2 === 0 ? 1 : -1) * (1 - settle) * 18;
+              rg.g.setAttribute('transform', `translate(210 210) rotate(${deg.toFixed(2)}) translate(-210 -210)`);
             });
           }
           o.parts.forEach((n, j) => { const q = spring(p - j * 0.11, 0.5); n.style.opacity = String(clamp((p - j * 0.11) / 0.2, 0, 1)); n.style.transform = `translateY(${(1 - q) * 22}px) scale(${0.96 + 0.04 * q})`; });
         } else if (o.kind === 'gauge' && o.gauge) {
           const g = o.gauge;
-          const prog = kease(clamp(p / 1.15, 0, 1));
-          const breathe = prog >= 0.99 ? 0.012 * Math.sin((lt - o.at) * 2.1) : 0;
-          const frac = clamp(g.targetFrac * prog + breathe, 0, 1);
+          const prog = kease(clamp(p / 1.1, 0, 1));
+          const frac = clamp(g.targetFrac * prog, 0, 1);
           g.fillArc.setAttribute('stroke-dashoffset', (g.arcLen * (1 - frac)).toFixed(2));
           const [tx, ty] = g.pt(g.startDeg + frac * g.sweepDeg, g.r);
           g.tip.setAttribute('cx', tx.toFixed(2));
           g.tip.setAttribute('cy', ty.toFixed(2));
           g.halo.setAttribute('cx', tx.toFixed(2));
           g.halo.setAttribute('cy', ty.toFixed(2));
-          g.halo.setAttribute('r', (9 + 2.5 * Math.sin(lt * 3.5)).toFixed(2));
+          g.halo.setAttribute('r', '10');
           const showTip = clamp(p / 0.25, 0, 1);
           g.tip.setAttribute('opacity', String(showTip));
-          g.halo.setAttribute('opacity', String(showTip * 0.34));
+          g.halo.setAttribute('opacity', String(showTip * 0.3));
           g.ticks.forEach((tk) => {
             const lit = tk.frac <= frac + 0.01;
             tk.ln.setAttribute('stroke', lit ? o.color2 : (isDark ? 'rgba(255,255,255,0.16)' : 'rgba(29,29,31,0.16)'));
@@ -888,7 +887,6 @@
           const reveal = kease(clamp(p / 1.0, 0, 1));
           const xStart = 12, xEnd = 268;
           const curEnd = xStart + (xEnd - xStart) * Math.max(0.06, reveal);
-          const phase = lt * 2.4;
           const steps = 48;
           const pts = [];
           for (let si = 0; si <= steps; si++) {
@@ -896,30 +894,29 @@
             const x = xStart + (curEnd - xStart) * u;
             const normX = (x - xStart) / (xEnd - xStart);
             const swapPeak = Math.exp(-Math.pow((normX - 0.44) / 0.065, 2)) * 46;
-            const dip = -Math.exp(-Math.pow((normX - 0.52) / 0.045, 2)) * 18;
-            const ripple = Math.sin(normX * 14 - phase) * (normX > 0.56 ? 3.5 : 5.5);
+            const dip = -Math.exp(-Math.pow((normX - 0.52) / 0.045, 2)) * 16;
             const base = normX > 0.5 ? 58 : 78;
-            const y = clamp(base - swapPeak - dip + ripple, 16, 108);
+            const y = clamp(base - swapPeak - dip, 16, 108);
             pts.push([x, y]);
           }
           const dLine = pts.map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
           const [lastX, lastY] = pts[pts.length - 1];
           pl.trace.setAttribute('d', dLine);
           pl.area.setAttribute('d', `${dLine} L ${lastX.toFixed(1)} 118 L ${xStart} 118 Z`);
+          const showDot = clamp(p / 0.2, 0, 1);
           pl.dot.setAttribute('cx', lastX.toFixed(1));
           pl.dot.setAttribute('cy', lastY.toFixed(1));
-          pl.dot.setAttribute('opacity', String(clamp(p / 0.2, 0, 1)));
-          const ringCycle = (lt * 0.9) % 1;
+          pl.dot.setAttribute('opacity', String(showDot));
           pl.ring.setAttribute('cx', lastX.toFixed(1));
           pl.ring.setAttribute('cy', lastY.toFixed(1));
-          pl.ring.setAttribute('r', (5 + ringCycle * 13).toFixed(1));
-          pl.ring.setAttribute('opacity', String((1 - ringCycle) * 0.65 * clamp(p / 0.2, 0, 1)));
-          if (o.liveDot) o.liveDot.style.opacity = String(0.55 + 0.45 * Math.sin(lt * 4.2));
+          pl.ring.setAttribute('r', '10');
+          pl.ring.setAttribute('opacity', String(showDot * 0.35));
+          if (o.liveDot) o.liveDot.style.opacity = '1';
           if (pl.metricNode && pl.metric) pl.metricNode.textContent = formatMetric(pl.metric, reveal);
         } else if (o.kind === 'nodes' && o.nodes) {
           const nd = o.nodes;
           const totalProg = kease(clamp(p / 1.1, 0, 1));
-          nd.hubHalo.setAttribute('r', (14 + 3.5 * Math.sin(lt * 2.6)).toFixed(2));
+          nd.hubHalo.setAttribute('r', '15');
           nd.edges.forEach((e, idx) => {
             const delay = e.p.tier * 0.24 + (idx % 6) * 0.05;
             const ep = kease(clamp((p - delay) / 0.55, 0, 1));
@@ -929,11 +926,10 @@
             const delay = d.p.tier * 0.24 + (idx % 6) * 0.05 + 0.22;
             const dp = spring(p - delay, 0.42);
             const alpha = clamp((p - delay) / 0.16, 0, 1);
-            const pulse = 1 + 0.22 * Math.sin(lt * 2.8 + idx * 0.7);
             d.dot.setAttribute('opacity', String(alpha));
             d.dot.setAttribute('r', ((d.p.tier === 0 ? 4.2 : 3.4) * Math.max(0.1, dp)).toFixed(2));
-            d.halo.setAttribute('opacity', String(alpha * 0.26 * pulse));
-            d.halo.setAttribute('r', (7.5 * Math.max(0.1, dp) * pulse).toFixed(2));
+            d.halo.setAttribute('opacity', String(alpha * 0.26));
+            d.halo.setAttribute('r', (7.5 * Math.max(0.1, dp)).toFixed(2));
           });
           if (nd.metricNode && nd.metric) nd.metricNode.textContent = formatMetric(nd.metric, totalProg);
         } else if (o.kind === 'bars' && o.bars) {
@@ -964,12 +960,10 @@
           n.style.opacity = String(clamp(p / 0.2, 0, 1));
           n.style.transform = o.kind === 'ui' ? `translateY(${(1 - q) * 40}px)` : `scale(${0.7 + 0.3 * q})`;
         } else if (o.kind === 'chips') {
-          const activeIdx = Math.floor(Math.max(0, p - 0.3) * 1.1) % Math.max(1, o.parts.length);
           o.parts.forEach((n, j) => {
             const q = spring(p - j * 0.16, 0.45);
             n.style.opacity = String(clamp((p - j * 0.16) / 0.18, 0, 1));
             n.style.transform = `translateX(${(1 - q) * -26}px)`;
-            n.classList.toggle('active', p > 0.35 && j === activeIdx);
           });
         } else if (o.kind === 'marquee') {
           o.parts.forEach((n, j) => { const dir = j % 2 ? 1 : -1; n.style.transform = `translateX(${dir * (lt * 38) - (dir > 0 ? 400 : 0)}px)`; n.style.opacity = String(clamp(p / 0.3, 0, 1)); });
@@ -979,10 +973,10 @@
           const text = (o.it.list && o.it.list[0]) || '';
           const nChars = clamp(Math.floor((p - 0.2) * 9), 0, text.length);
           o.typed.textContent = text.slice(0, nChars);
-          o.caret.style.opacity = String(Math.floor(lt * 2) % 2 === 0 || nChars < text.length ? 1 : 0);
+          o.caret.style.opacity = String(nChars < text.length ? 1 : 0);
         }
       }
-      const z = 1.035 - 0.035 * kease(clamp((lt - 0.2) / 2.6, 0, 1));
+      const z = 1.03 - 0.03 * kease(clamp((lt - 0.15) / 1.4, 0, 1));
       cam.style.transform = `translate(${W / 2}px, ${H / 2}px) scale(${z}) translate(${-W / 2}px, ${-H / 2}px)`;
       return pending.length ? Promise.all(pending) : undefined;
     };

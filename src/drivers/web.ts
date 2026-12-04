@@ -17,7 +17,7 @@ import {
 } from '../driver.js';
 import { actionIsOptional, recordingFingerprint, type Action, type NormalizedScript } from '../schema.js';
 import { detectEncoder, encoderArgs, probeVideoSize } from '../compositor.js';
-import { resolveFfmpeg } from '../ffmpeg-path.js';
+import { resolveFfmpeg, resolveFfprobe } from '../ffmpeg-path.js';
 import { resolveTarget, targetDescription } from '../targets.js';
 import type { SegmentBoundary } from '../timeline.js';
 
@@ -26,7 +26,45 @@ const execFileAsync = promisify(execFile);
 type Page = any;
 type Locator = any;
 
-const RECORDER_VERSION = 8;
+const RECORDER_VERSION = 11;
+
+export function buildFfconcatManifest(
+  frames: Array<{ file: string; t: number }>,
+  endTime: number,
+): { content: string; totalDuration: number } {
+  if (frames.length === 0) {
+    throw new Error('Cannot build ffconcat manifest from 0 frames');
+  }
+  const lines = ['ffconcat version 1.0'];
+  let emitted = 0;
+  let lastFile = frames[0].file;
+
+  for (let i = 0; i < frames.length; i++) {
+    const cur = frames[i];
+    const targetEnd = i + 1 < frames.length
+      ? frames[i + 1].t
+      : Math.max(endTime, emitted + 1 / 30);
+    const dur = targetEnd - emitted;
+    if (dur < 0.001) continue;
+    const escaped = cur.file.replace(/'/g, "'\\''");
+    lines.push(`file '${escaped}'`, `duration ${dur.toFixed(6)}`);
+    emitted += dur;
+    lastFile = cur.file;
+  }
+  const lastEsc = lastFile.replace(/'/g, "'\\''");
+  lines.push(`file '${lastEsc}'`);
+  return { content: `${lines.join('\n')}\n`, totalDuration: emitted };
+}
+
+async function probeVideoDuration(videoPath: string): Promise<number> {
+  const { stdout } = await execFileAsync(await resolveFfprobe(), [
+    '-v', 'error',
+    '-show_entries', 'format=duration',
+    '-of', 'default=noprint_wrappers=1:nokey=1',
+    videoPath,
+  ]);
+  return Number(stdout.trim()) || 0;
+}
 
 interface RecordingMeta {
   boundaries: SegmentBoundary[];
@@ -289,8 +327,8 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
           const attentionMs = Math.max(0, action.attentionDuration ?? 0) * 1000;
           if (attentionMs > 0) await page.waitForTimeout(attentionMs);
           await page.mouse.down();
-          triggerTime = ctx.now();
           await page.mouse.up();
+          triggerTime = ctx.now();
           directClick = true;
         } catch {}
       }
@@ -496,7 +534,10 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
 
   const width = script.windowWidth;
   const height = script.windowHeight;
-  const browser = await chromium.launch({ headless: opts.headless !== false });
+  const browser = await chromium.launch({
+    headless: opts.headless !== false,
+    args: ['--force-device-scale-factor=2'],
+  });
   const started = Date.now();
 
   const timings: ActionTimingEntry[] = [];
@@ -550,7 +591,7 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
       await settle(page);
     }
 
-    // Capture crisp 2x Retina frames via CDP with exact timestamps synced to now()
+    // Capture crisp 2x Retina frames via CDP (--force-device-scale-factor=2) with zero layout mutation
     const framesDir = path.join(outDir, '.retina-frames');
     fs.rmSync(framesDir, { recursive: true, force: true });
     fs.mkdirSync(framesDir, { recursive: true });
@@ -561,22 +602,25 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
     let capturing = true;
     let frameIdx = 0;
 
+    let recordingEnd = 0;
     const captureLoop = (async () => {
       while (capturing) {
-        const tFrame = now();
+        const tBefore = now();
         try {
           const r = await cdp.send('Page.captureScreenshot', {
             format: 'jpeg',
-            quality: 94,
+            quality: 92,
             optimizeForSpeed: true,
+            fromSurface: true,
           });
+          const tAfter = now();
           const file = path.join(framesDir, `f_${String(frameIdx++).padStart(5, '0')}.jpg`);
           fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
-          capturedFrames.push({ file, t: tFrame });
+          capturedFrames.push({ file, t: (tBefore + tAfter) / 2 });
         } catch {
           break;
         }
-        const elapsedMs = (now() - tFrame) * 1000;
+        const elapsedMs = (now() - tBefore) * 1000;
         const sleepMs = Math.max(0, 33 - elapsedMs);
         if (sleepMs > 0 && capturing) {
           await new Promise(r => setTimeout(r, sleepMs));
@@ -602,7 +646,7 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
     }
 
     await page.waitForTimeout(400);
-    const recordingEnd = now();
+    recordingEnd = now();
     capturing = false;
     await captureLoop;
     await context.close();
@@ -612,17 +656,8 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
     }
 
     const concatPath = path.join(framesDir, 'frames.ffconcat');
-    const lines = ['ffconcat version 1.0'];
-    for (let i = 0; i < capturedFrames.length; i++) {
-      const cur = capturedFrames[i];
-      const nextT = i + 1 < capturedFrames.length ? capturedFrames[i + 1].t : recordingEnd;
-      const dur = Math.max(1 / 30, nextT - cur.t);
-      const escaped = cur.file.replace(/'/g, "'\\''");
-      lines.push(`file '${escaped}'`, `duration ${dur.toFixed(4)}`);
-    }
-    const lastEsc = capturedFrames[capturedFrames.length - 1].file.replace(/'/g, "'\\''");
-    lines.push(`file '${lastEsc}'`);
-    fs.writeFileSync(concatPath, lines.join('\n') + '\n');
+    const manifest = buildFfconcatManifest(capturedFrames, recordingEnd);
+    fs.writeFileSync(concatPath, manifest.content);
 
     const encoder = await detectEncoder();
     const ffmpeg = await resolveFfmpeg();
@@ -631,7 +666,7 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
         '-y', '-hide_banner', '-loglevel', 'error',
         '-f', 'concat', '-safe', '0', '-i', concatPath,
         '-r', '30',
-        ...encoderArgs(enc, { bitrate: '14000k', crf: 17 }),
+        ...encoderArgs(enc, { bitrate: '16000k', crf: 16 }),
         rawVideo,
       ], { maxBuffer: 32 * 1024 * 1024 });
     };
@@ -641,6 +676,14 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
       await encodeRaw('libx264');
     } finally {
       fs.rmSync(framesDir, { recursive: true, force: true });
+    }
+
+    const probedDuration = await probeVideoDuration(rawVideo);
+    if (Math.abs(probedDuration - manifest.totalDuration) > 0.25) {
+      throw new Error(
+        `Recording sync check failed: encoded video duration (${probedDuration.toFixed(3)}s) ` +
+        `diverged from telemetry clock (${manifest.totalDuration.toFixed(3)}s).`,
+      );
     }
   } finally {
     await browser.close();
@@ -657,6 +700,14 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
       if (p.targetY != null) p.targetY = Math.round(p.targetY * sy);
       if (p.targetW != null) p.targetW = Math.round(p.targetW * sx);
       if (p.targetH != null) p.targetH = Math.round(p.targetH * sy);
+    }
+  }
+  for (const p of positions) {
+    if (p.x < -2 || p.y < -2 || p.x > actualVideo.width + 2 || p.y > actualVideo.height + 2) {
+      throw new Error(
+        `Recording coordinate sync failed: action ${p.actionIndex} position (${p.x}, ${p.y}) ` +
+        `falls outside encoded video ${actualVideo.width}x${actualVideo.height}.`,
+      );
     }
   }
 
@@ -693,6 +744,7 @@ function buildCheckpointReport(checkpoints: CheckpointResult[]): CheckpointRepor
 
 function writeRecordingArtifacts(outDir: string, meta: RecordingMeta): void {
   fs.writeFileSync(path.join(outDir, 'demo.segments.json'), JSON.stringify(meta.boundaries, null, 2));
+  fs.writeFileSync(path.join(outDir, 'demo.raw.timing.json'), JSON.stringify(meta.timings, null, 2));
   fs.writeFileSync(path.join(outDir, 'demo.timing.json'), JSON.stringify(meta.timings, null, 2));
   fs.writeFileSync(path.join(outDir, 'demo.positions.json'), JSON.stringify(meta.positions, null, 2));
   fs.writeFileSync(path.join(outDir, 'demo.state-log.json'), JSON.stringify(meta.stateLog, null, 2));

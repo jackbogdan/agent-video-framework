@@ -3,7 +3,7 @@ import path from 'node:path';
 import { webDriver } from './drivers/web.js';
 import type { DemoDriver, RecordingResult, CheckpointReport } from './driver.js';
 import { normalizeScript, validateScript, type DemoScript, type NormalizedScript, type SubtitlePreset, type SubtitleThemeConfig, type ValidationIssue } from './schema.js';
-import { buildTimeline, type Timeline } from './timeline.js';
+import { buildTimeline, remapTimingsToComposed, type Timeline } from './timeline.js';
 import { composite, resolveSubtitleTheme, type CompositeResult } from './compositor.js';
 import { generateNarration, type GenerateNarrationOptions, type NarrationManifest } from './tts.js';
 
@@ -163,7 +163,19 @@ export async function runWalkthrough(
   const compositeMs = Date.now() - tC;
   log(`  Composite: ${compositeResult.outputs.length} output(s) via ${compositeResult.encoder} in ${(compositeMs / 1000).toFixed(1)}s`);
 
+  const composedTimings = remapTimingsToComposed(timeline, recording.timings);
   fs.writeFileSync(path.join(outputDir, 'demo.timeline.json'), JSON.stringify(timeline, null, 2));
+  fs.writeFileSync(path.join(outputDir, 'demo.raw.timing.json'), JSON.stringify(recording.timings, null, 2));
+  fs.writeFileSync(path.join(outputDir, 'demo.timing.json'), JSON.stringify(composedTimings, null, 2));
+  fs.writeFileSync(
+    path.join(outputDir, 'demo.sync.json'),
+    JSON.stringify({
+      timebase: 'composed',
+      rawVideo: path.basename(recording.rawVideo),
+      composedVideo: 'demo.mp4',
+      composedDuration: timeline.totalDuration,
+    }, null, 2),
+  );
 
   const result: RunResult = {
     status: 'done',

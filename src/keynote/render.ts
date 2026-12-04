@@ -8,7 +8,8 @@ import { ContentCache, hashObject } from '../cache.js';
 import { buildCues, buildVtt, detectEncoder, encoderArgs, renderCaptionOverlays, splitCaptionPhrases, type CaptionCue, type CaptionOverlayItem } from '../compositor.js';
 import type { SubtitlePreset, SubtitleThemeConfig } from '../schema.js';
 import { resolveFfmpeg, resolveFfprobe } from '../ffmpeg-path.js';
-import type { Timeline } from '../timeline.js';
+import { remapTimingsToComposed, type Timeline } from '../timeline.js';
+import type { ActionTimingEntry } from '../driver.js';
 import type { NarrationManifest } from '../tts.js';
 import { voiceLines, type VoicedLine } from './voice.js';
 import { parseScript, validateFilm, type Film, type FilmIssue, type PresenterPlate, type Rect, type Shot } from './film.js';
@@ -92,6 +93,69 @@ function placeLines(plan: FilmPlan, voiced: VoicedLine[]): PlacedLine[] {
   return plan.shots.flatMap(s => s.lines.map(l => ({ at: l.at, line: byKey.get(l.key)! }))).filter(p => p.line);
 }
 
+export function loadAndVerifyTelemetry(
+  videoPath: string,
+  media: MediaFacts,
+  explicitBase?: string,
+): Telemetry | null {
+  const isRaw = /\.raw\.mp4$/i.test(videoPath);
+  const base = explicitBase || videoPath.replace(/(\.raw)?\.mp4$/i, '');
+  const positions = readJson(`${base}.positions.json`);
+  const sync = readJson(`${base}.sync.json`) as { timebase?: string; composedDuration?: number } | null;
+  const timeline = readJson(`${base}.timeline.json`) as Timeline | null;
+  const rawTimings = readJson(`${base}.raw.timing.json`);
+  const defaultTimings = readJson(`${base}.timing.json`);
+  const track = readJson(`${base}.pointer.json`);
+
+  let timings: unknown;
+  if (isRaw) {
+    if (Array.isArray(rawTimings)) {
+      timings = rawTimings;
+    } else if (sync?.timebase === 'composed') {
+      throw new Error(
+        `Telemetry timebase mismatch for ${path.basename(videoPath)}: ${base}.timing.json is in composed time ` +
+        `and ${base}.raw.timing.json is missing. Re-record or reference the composed video.`,
+      );
+    } else {
+      timings = defaultTimings;
+    }
+  } else {
+    timings = defaultTimings;
+    if (Array.isArray(timings) && timeline && Array.isArray(timeline.segments) && sync?.timebase !== 'composed') {
+      timings = remapTimingsToComposed(timeline, timings as ActionTimingEntry[]);
+    }
+  }
+
+  if (!Array.isArray(positions) || !Array.isArray(timings)) return null;
+
+  for (const p of positions) {
+    if (
+      typeof p?.x === 'number' && typeof p?.y === 'number'
+      && (p.x < -2 || p.y < -2 || p.x > media.width + 2 || p.y > media.height + 2)
+    ) {
+      throw new Error(
+        `Telemetry coordinate mismatch for ${path.basename(videoPath)}: position (${p.x}, ${p.y}) ` +
+        `falls outside video dimensions ${media.width}x${media.height}.`,
+      );
+    }
+  }
+  for (const t of timings as ActionTimingEntry[]) {
+    const check = t.triggerTime ?? t.pointerArriveTime ?? t.startTime;
+    if (typeof check === 'number' && check > media.duration + 0.35) {
+      throw new Error(
+        `Telemetry timebase mismatch for ${path.basename(videoPath)}: action ${t.actionIndex} timestamp ` +
+        `(${check.toFixed(3)}s) exceeds video duration (${media.duration.toFixed(3)}s).`,
+      );
+    }
+  }
+
+  return {
+    positions,
+    timings: timings as ActionTimingEntry[],
+    ...(Array.isArray(track) ? { track } : {}),
+  };
+}
+
 export async function renderKeynote(filmPath: string, outputDir: string, opts: KeynoteOptions = {}): Promise<KeynoteResult> {
   const log = opts.log || (() => {});
   const t0 = Date.now();
@@ -118,11 +182,10 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       media.set(index, await probe(resolve(shot.src)));
     }
     if ((shot.type === 'screen' || shot.type === 'demo') && shot.telemetry !== false) {
-      const base = shot.telemetry ? resolve(shot.telemetry) : resolve(shot.src).replace(/(\.raw)?\.mp4$/i, '');
-      const positions = readJson(`${base}.positions.json`);
-      const timings = readJson(`${base}.timing.json`);
-      const track = readJson(`${base}.pointer.json`);
-      if (Array.isArray(positions) && Array.isArray(timings)) telemetry.set(index, { positions, timings, ...(Array.isArray(track) ? { track } : {}) });
+      const videoPath = resolve(shot.src);
+      const explicitBase = shot.telemetry ? resolve(shot.telemetry) : undefined;
+      const loaded = loadAndVerifyTelemetry(videoPath, media.get(index)!, explicitBase);
+      if (loaded) telemetry.set(index, loaded);
     }
   }
 
@@ -617,14 +680,14 @@ async function mix(
 
 async function extractFrames(src: string, from: number, to: number, fps: number, cache: ContentCache, log: (l: string) => void, chroma?: 'green' | 'none'): Promise<string> {
   const st = fs.statSync(src);
-  const key = hashObject({ src, size: st.size, mtime: st.mtimeMs, from, to, fps, chroma: chroma || null, v: 1 });
+  const key = hashObject({ src, size: st.size, mtime: st.mtimeMs, from, to, fps, chroma: chroma || null, v: 2 });
   const dir = path.join(cache.root, key);
   if (fs.existsSync(path.join(dir, '.done'))) return dir;
   fs.mkdirSync(dir, { recursive: true });
   log(`  frames: ${path.basename(src)} [${from.toFixed(2)}–${to.toFixed(2)}s]`);
   await execFileAsync(await resolveFfmpeg(), [
     '-y', '-hide_banner', '-loglevel', 'error',
-    '-ss', from.toFixed(3), '-to', to.toFixed(3), '-i', src,
+    '-i', src, '-ss', from.toFixed(3), '-to', to.toFixed(3),
     ...(chroma === 'green'
       ? ['-vf', `fps=${fps},chromakey=0x00d000:0.18:0.08,despill=green,format=rgba`, path.join(dir, '%05d.png')]
       : ['-vf', `fps=${fps}`, '-q:v', '2', path.join(dir, '%05d.jpg')]),

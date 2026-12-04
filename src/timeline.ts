@@ -1,4 +1,5 @@
 
+import type { ActionTimingEntry } from './driver.js';
 import type { NarrationManifest } from './tts.js';
 
 export interface SegmentBoundary {
@@ -118,4 +119,17 @@ export function rawToComposed(timeline: Timeline, rawTime: number): number {
   const last = timeline.segments[timeline.segments.length - 1];
   if (!last) return 0;
   return round3(last.timelineStart + last.preHold + (last.srcEnd - last.srcStart));
+}
+
+export function remapTimingsToComposed(
+  timeline: Timeline,
+  timings: ActionTimingEntry[],
+): ActionTimingEntry[] {
+  return timings.map(t => ({
+    ...t,
+    startTime: rawToComposed(timeline, t.startTime),
+    endTime: rawToComposed(timeline, t.endTime),
+    ...(t.pointerArriveTime == null ? {} : { pointerArriveTime: rawToComposed(timeline, t.pointerArriveTime) }),
+    ...(t.triggerTime == null ? {} : { triggerTime: rawToComposed(timeline, t.triggerTime) }),
+  }));
 }

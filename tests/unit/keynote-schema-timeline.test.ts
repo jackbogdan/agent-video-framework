@@ -507,4 +507,40 @@ describe('scripted acts (one continuous take)', () => {
     expect(richRes.ok).toBe(true);
     expect(richRes.issues.some(i => i.message.includes('plain text tiles'))).toBe(false);
   });
+
+  it('remaps legacy composed telemetry and rejects coordinate or timebase desync', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { loadAndVerifyTelemetry } = await import('../../src/keynote/render.js');
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'avf-sync-'));
+    try {
+      const video = path.join(tmp, 'demo.mp4');
+      fs.writeFileSync(video, '');
+      fs.writeFileSync(path.join(tmp, 'demo.positions.json'), JSON.stringify([
+        { actionIndex: 1, x: 1000, y: 500, targetX: 900, targetY: 460, targetW: 200, targetH: 80 },
+      ]));
+      fs.writeFileSync(path.join(tmp, 'demo.timing.json'), JSON.stringify([
+        { actionIndex: 1, segmentIndex: 0, actionType: 'click', startTime: 1.5, endTime: 2.5, pointerArriveTime: 2.0, triggerTime: 2.3 },
+      ]));
+      fs.writeFileSync(path.join(tmp, 'demo.timeline.json'), JSON.stringify({
+        segments: [{ segmentIndex: 0, srcStart: 0, srcEnd: 4.0, preHold: 1.0, postHold: 1.0, timelineStart: 0, duration: 6.0 }],
+        audio: [],
+        totalDuration: 6.0,
+      }));
+
+      // Legacy composed recording without demo.sync.json auto-remaps by +1.0s preHold
+      const remapped = loadAndVerifyTelemetry(video, { width: 2880, height: 1800, duration: 6.0 });
+      expect(remapped!.timings[0].triggerTime).toBeCloseTo(3.3, 3);
+
+      // Rejects 2x positions loaded against a 1x video
+      expect(() => loadAndVerifyTelemetry(video, { width: 900, height: 600, duration: 6.0 })).toThrow(/coordinate mismatch/i);
+
+      // Rejects timings that exceed the video duration
+      expect(() => loadAndVerifyTelemetry(video, { width: 2880, height: 1800, duration: 2.0 })).toThrow(/timebase mismatch/i);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildTimeline, rawToComposed, type SegmentBoundary } from '../../src/timeline.js';
+import { buildTimeline, rawToComposed, remapTimingsToComposed, type SegmentBoundary } from '../../src/timeline.js';
+import { buildFfconcatManifest } from '../../src/drivers/web.js';
 import type { NarrationManifest } from '../../src/tts.js';
 
 const NO_PAD = { introPad: 0, outroPad: 0 };
@@ -115,5 +116,43 @@ describe('rawToComposed', () => {
     expect(rawToComposed(tl, 1)).toBe(1);
     expect(rawToComposed(tl, 2)).toBe(2);
     expect(rawToComposed(tl, 3)).toBe(6);
+  });
+
+  it('remaps click and pointer timings across preHold and postHold without desync', () => {
+    const tl = buildTimeline(
+      [
+        { segmentIndex: 0, videoStart: 0, videoEnd: 1.5 },
+        { segmentIndex: 1, videoStart: 1.5, videoEnd: 5.0 },
+      ],
+      null,
+      { introPad: 1.0, outroPad: 1.0 },
+    );
+    const remapped = remapTimingsToComposed(tl, [
+      { actionIndex: 2, segmentIndex: 1, actionType: 'click', startTime: 1.6, endTime: 2.8, pointerArriveTime: 2.1, triggerTime: 2.6 },
+    ]);
+    expect(remapped[0]).toMatchObject({
+      startTime: 2.6,
+      pointerArriveTime: 3.1,
+      triggerTime: 3.6,
+      endTime: 3.8,
+    });
+  });
+
+  it('builds ffconcat manifests with zero cumulative clock drift across irregular intervals', () => {
+    const frames = [
+      { file: '/tmp/f0.jpg', t: 0.045 },
+      { file: '/tmp/f1.jpg', t: 0.060 }, // 15ms interval (< 1/30s)
+      { file: '/tmp/f2.jpg', t: 0.082 }, // 22ms interval
+      { file: '/tmp/f3.jpg', t: 0.145 }, // 63ms interval
+      { file: '/tmp/f4.jpg', t: 1.250 },
+    ];
+    const { content, totalDuration } = buildFfconcatManifest(frames, 2.5);
+    expect(totalDuration).toBeCloseTo(2.5, 4);
+    const durations = [...content.matchAll(/^duration ([0-9.]+)$/gm)].map(m => Number(m[1]));
+    const sum = durations.reduce((a, b) => a + b, 0);
+    expect(sum).toBeCloseTo(2.5, 4);
+    // Frame 4 starts at its exact captured timestamp (1.250s), not drifted forward
+    const beforeLast = durations.slice(0, durations.length - 1).reduce((a, b) => a + b, 0);
+    expect(beforeLast).toBeCloseTo(1.25, 4);
   });
 });
