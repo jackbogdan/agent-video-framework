@@ -11,5 +11,5 @@ export { webDriver, recordWeb, recordingCacheKey, buildTargetUrl, settle, runScr
 export { validateScriptAgainstApp, type ActionReport, type ValidationReport, type ValidateOptions } from './validate.js';
 export { captureProductShot, computeFramedClip, validateShotMeasurements, DEFAULT_SHOT_GATES, type ProductShotOptions, type ProductShotResult, type ShotGates, type ShotSetupAction } from './screenshot.js';
 export * from './keynote/film.js';
-export { planFilm, frameAt, cameraAt, cursorAt, cursorPath, focusState, clampCamera, windowRect, type FilmPlan, type PlannedShot, type LayerState } from './keynote/plan.js';
+export { planFilm, planContinuityIssues, frameAt, cameraAt, cursorAt, cursorPath, focusState, clampCamera, canvasCamera, windowRect, type FilmPlan, type PlannedShot, type LayerState } from './keynote/plan.js';
 export { renderKeynote, type KeynoteOptions, type KeynoteResult } from './keynote/render.js';

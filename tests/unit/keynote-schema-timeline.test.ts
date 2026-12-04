@@ -13,6 +13,7 @@ import {
   musicEnvelopeExpr,
   musicWindows,
   narrationLines,
+  planContinuityIssues,
   planFilm,
   resolveAnchor,
   takeFromAlignment,
@@ -598,5 +599,50 @@ describe('scripted acts (one continuous take)', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it('extends unvoiced scripted screen shots to finish recorded actions and flags continuity breaks when voiced takes cut off', () => {
+    const longTelemetry: Telemetry = {
+      positions: [
+        { actionIndex: 1, x: 500, y: 300, targetX: 450, targetY: 270, targetW: 100, targetH: 60 },
+        { actionIndex: 2, x: 800, y: 500, targetX: 740, targetY: 470, targetW: 120, targetH: 60 },
+      ],
+      timings: [
+        { actionIndex: 1, segmentIndex: 0, actionType: 'click', startTime: 2.0, endTime: 3.0, pointerArriveTime: 2.5, triggerTime: 2.8 },
+        { actionIndex: 2, segmentIndex: 0, actionType: 'click', startTime: 7.0, endTime: 8.5, pointerArriveTime: 7.8, triggerTime: 8.2 },
+      ],
+    };
+    const f: Film = {
+      ...film([]),
+      acts: [
+        { id: 'open', kind: 'open', backdrop: 'brand', shots: [{ id: 'o', type: 'title', text: 'Hi' }] },
+        {
+          id: 'ch',
+          kind: 'chapter',
+          backdrop: 'brand',
+          script: '{s} Short line. {l} Lift.',
+          shots: [
+            { id: 's', type: 'screen', src: 'a.mp4', from: 0 },
+            { id: 'l', type: 'lift', in: 'rise', src: 'a.mp4', at: 9.0 },
+          ],
+        },
+        { id: 'close', kind: 'close', backdrop: 'brand', shots: [{ id: 'e', type: 'endcard', title: 'End' }] },
+      ],
+    };
+    const mediaMap = new Map([[1, { width: 1440, height: 900, duration: 11 }]]);
+    const telMap = new Map([[1, longTelemetry]]);
+
+    // Unvoiced scripted act extends screen shot so actions up to 8.5s + settle never get chopped off
+    const unvoicedPlan = planFilm(f, { media: mediaMap, telemetry: telMap, clips: new Map() });
+    const screenShot = unvoicedPlan.shots[1];
+    expect(screenShot.duration).toBeGreaterThanOrEqual(9.5);
+    expect(planContinuityIssues(unvoicedPlan, f)).toEqual([]);
+
+    // Forced short voiced take that chops off action 2 and leaves lift unseen triggers clear continuity issues
+    const shortTake = new Map([[1, { duration: 4.0, cues: [{ ref: 's', kind: 'cut' as const, t: 0 }, { ref: 'l', kind: 'cut' as const, t: 2.5 }] }]]);
+    const cutPlan = planFilm(f, { media: mediaMap, telemetry: telMap, clips: new Map(), takes: shortTake });
+    const issues = planContinuityIssues(cutPlan, f).map(i => i.message);
+    expect(issues.some(m => m.includes('before recorded interactions finish'))).toBe(true);
+    expect(issues.some(m => m.includes('only played through'))).toBe(true);
   });
 });

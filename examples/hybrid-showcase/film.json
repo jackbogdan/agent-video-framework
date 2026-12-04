@@ -27,6 +27,7 @@
         {
           "id": "words",
           "type": "words",
+          "in": "dissolve",
           "phrases": [
             "Real deployments",
             "Zero downtime",
@@ -51,6 +52,7 @@
         {
           "id": "deploy_screen",
           "type": "screen",
+          "in": "dissolve",
           "src": "out/clips/deploy/demo.mp4",
           "from": 1.0,
           "camera": "auto",
@@ -61,8 +63,9 @@
         {
           "id": "deploy_lift",
           "type": "lift",
+          "in": "rise",
           "src": "out/clips/deploy/demo.mp4",
-          "at": 7.5,
+          "at": 7.0,
           "crop": { "x": 0.195, "y": 0.115, "w": 0.78, "h": 0.34 },
           "caption": "Verified live across all 18 edge regions in 2.8s"
         }
@@ -83,12 +86,14 @@
         {
           "id": "rollback_stat",
           "type": "stat",
+          "in": "dissolve",
           "value": "0.8s",
           "label": "Atomic traffic rollback"
         },
         {
           "id": "rollback_screen",
           "type": "screen",
+          "in": "dissolve",
           "src": "out/clips/rollback/demo.mp4",
           "from": 1.0,
           "camera": "auto",
@@ -113,6 +118,7 @@
         {
           "id": "bento",
           "type": "motion",
+          "in": "dissolve",
           "template": "bento",
           "tone": "dark",
           "areas": [
@@ -129,7 +135,8 @@
         },
         {
           "id": "recap",
-          "type": "recap"
+          "type": "recap",
+          "in": "dissolve"
         }
       ]
     },
@@ -142,6 +149,7 @@
         {
           "id": "endcard",
           "type": "endcard",
+          "in": "dissolve",
           "title": "PulseDeploy 2.5",
           "subtitle": "Available today",
           "url": "pulsedeploy.example.com"

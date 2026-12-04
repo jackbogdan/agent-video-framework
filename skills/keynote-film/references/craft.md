@@ -12,6 +12,7 @@ claim, explains a spatial relationship, or points attention at one thing.
   adjectives without a measurable claim. Phrases ≤ 12 words. Numbers only from the notes.
 - On-screen lines reinforce with different words from the voice ("Commits follow the turn.").
 - Every shot drives the story. Nothing decorative, no empty scenes, no black frames.
+- **No jumps or hard cuts into nothing.** Every `screen` recording completes its full interaction arc (never cut off mid-click or mid-tour); after every page/route/tab navigation, pull back to `wide` for a clear beat of context before zooming into the next target; every `lift` only isolates UI the viewer already saw on screen (`"in": "rise"` or `"dissolve"`); and chapter beats hand off smoothly (`"in": "dissolve"`) instead of jumping abruptly.
 - Close the loop: every motion graphic and demo ends on the answer, shown in the real product.
 
 ## The place

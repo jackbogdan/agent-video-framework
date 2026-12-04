@@ -13,7 +13,7 @@ import type { ActionTimingEntry } from '../driver.js';
 import type { NarrationManifest } from '../tts.js';
 import { voiceLines, type VoicedLine } from './voice.js';
 import { parseScript, validateFilm, type Film, type FilmIssue, type PresenterPlate, type Rect, type Shot } from './film.js';
-import { actKey, flattenShots, frameAt, MACRO_BEAT, motionSamples, musicEnvelopeExpr, musicWindows, narrationLines, planFilm, takeFromAlignment, type ActTake, type FilmPlan, type MediaFacts, type PlannedShot, type Telemetry } from './plan.js';
+import { actKey, flattenShots, frameAt, MACRO_BEAT, motionSamples, musicEnvelopeExpr, musicWindows, narrationLines, planContinuityIssues, planFilm, takeFromAlignment, type ActTake, type FilmPlan, type MediaFacts, type PlannedShot, type Telemetry } from './plan.js';
 import { renderBed, writeWav } from './music.js';
 
 const execFileAsync = promisify(execFile);
@@ -218,6 +218,10 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   });
   const plan = planFilm(film, { media, telemetry, clips, takes });
   fs.writeFileSync(path.join(outputDir, 'film.plan.json'), JSON.stringify(plan, null, 2));
+  for (const ci of planContinuityIssues(plan, film)) {
+    issues.push(ci);
+    log(`  ⚠ STORY ${ci.path}: ${ci.message}`);
+  }
   for (const ps of plan.shots) {
     if (!ps.warp) continue;
     for (let i = 1; i < ps.warp.length; i++) {

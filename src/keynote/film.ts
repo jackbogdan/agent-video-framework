@@ -443,6 +443,12 @@ export function validateFilm(raw: unknown): { ok: boolean; issues: FilmIssue[] }
       if (shot.type === 'macro') {
         shot.items.forEach((it, ii) => { if (!it.crop) err(`${ap}.shots[${si}].items[${ii}].crop`, 'macro items need a crop'); });
       }
+      if (shot.type === 'lift' && si > 0) {
+        const prev = act.shots[si - 1];
+        if ((prev.type === 'screen' || prev.type === 'demo') && !shot.in) {
+          style(`${ap}.shots[${si}].in`, 'add "in": "rise" or "dissolve" when lifting a callout from the preceding screen so it flows instead of hard-cutting');
+        }
+      }
     });
     if (act.kind === 'chapter' && !opensWithTitle) {
       style(`${ap}.shots[0]`, 'chapters open with a title card');

@@ -5,6 +5,7 @@ import {
   type BackdropName,
   type CameraKey,
   type Film,
+  type FilmIssue,
   type Rect,
   type Shot,
   type TransitionSpec,
@@ -248,6 +249,27 @@ export function planFilm(film: Film, inputs: PlanInputs): FilmPlan {
       }
       const later = act.shots.slice(shotIdxInAct + 1).map(sh => (sh.id ? sa!.starts.get(sh.id) : undefined)).find(v => v != null);
       duration = Math.max(0.6, (later ?? Math.max(sa.end, start + 0.6)) - start);
+      // When estimating pacing without a real voiced take, never chop a screen shot mid-action:
+      // give recorded interactions room to finish + settle, and shift subsequent cues in the act.
+      if (!inputs.takes?.has(actIndex) && shot.type === 'screen' && media && telemetry && telemetry.timings.length) {
+        const from = shot.from ?? 0;
+        const srcSpan = Math.max(0.6, Math.min(shot.to ?? media.duration, media.duration) - from);
+        const interactiveTimings = telemetry.timings.filter(t => t.actionType !== 'wait' && t.actionType !== 'checkpoint');
+        const lastAct = interactiveTimings.length
+          ? Math.max(...interactiveTimings.map(t => (t.endTime ?? t.triggerTime ?? t.startTime) - from))
+          : 0;
+        const storyNeed = Math.min(srcSpan, Math.max(duration, lastAct + 1.1));
+        if (storyNeed > duration + 0.05) {
+          const delta = storyNeed - duration;
+          duration = storyNeed;
+          sa.end += delta;
+          for (const sh of act.shots.slice(shotIdxInAct + 1)) {
+            if (sh.id && sa.starts.has(sh.id)) {
+              sa.starts.set(sh.id, sa.starts.get(sh.id)! + delta);
+            }
+          }
+        }
+      }
       const label = shot.id ? sa.take.cues.find(c => c.kind === 'label' && c.ref === shot.id) : undefined;
       if (label) labelAt = round3(Math.max(0, sa.takeStart + label.t - start));
       const items = shot.id ? sa.take.cues.filter(c => c.kind === 'item' && c.ref === shot.id).sort((x, y) => (x.item ?? 0) - (y.item ?? 0)) : [];
@@ -334,6 +356,49 @@ export function planFilm(film: Film, inputs: PlanInputs): FilmPlan {
   });
 
   return { canvas, shots, duration: round3(prevEnd), beat };
+}
+
+export function planContinuityIssues(plan: FilmPlan, _film?: Film): FilmIssue[] {
+  const issues: FilmIssue[] = [];
+  for (let i = 0; i < plan.shots.length; i++) {
+    const ps = plan.shots[i];
+    const s = ps.shot;
+    if ((s.type === 'screen' || s.type === 'demo') && ps.source) {
+      const srcSpan = Math.max(0, ps.source.to - ps.source.from);
+      if (ps.cursor && ps.cursor.length > 1) {
+        const lastAction = Math.max(...ps.cursor.slice(1).map(c => c.press ?? c.arrive));
+        if (lastAction + 0.35 > ps.duration) {
+          issues.push({
+            level: 'style',
+            path: `$.shots.${ps.id}`,
+            message: `${ps.id} ends at ${ps.duration.toFixed(1)}s before recorded interactions finish (${lastAction.toFixed(1)}s); extend narration, adjust from, or split the clip so actions never cut off mid-story`,
+          });
+        }
+      }
+      if (!ps.warp && ps.duration > srcSpan + 2.5) {
+        issues.push({
+          level: 'style',
+          path: `$.shots.${ps.id}`,
+          message: `${ps.id} runs ${(ps.duration - srcSpan).toFixed(1)}s past the end of its source clip, leaving a frozen screen; tighten narration or extend the recording`,
+        });
+      }
+    }
+    if (s.type === 'lift' && i > 0) {
+      const prev = plan.shots[i - 1];
+      if ((prev.shot.type === 'screen' || prev.shot.type === 'demo') && prev.source && prev.shot.src === s.src) {
+        const reached = prev.source.from + prev.duration;
+        const liftAt = s.at ?? 0;
+        if (liftAt > reached + 0.75) {
+          issues.push({
+            level: 'style',
+            path: `$.shots.${ps.id}`,
+            message: `${ps.id} lifts t=${liftAt.toFixed(1)}s from ${s.src}, but ${prev.id} only played through t=${reached.toFixed(1)}s; let the preceding screen reach that moment so the lift feels earned`,
+          });
+        }
+      }
+    }
+  }
+  return issues;
 }
 
 export function resolveAnchor(at: number | string, telemetry: Telemetry | undefined): number {
