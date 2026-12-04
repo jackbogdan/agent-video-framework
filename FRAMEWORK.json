@@ -84,8 +84,18 @@
       "scriptsDir": "skills/keynote-film/scripts",
       "examples": [
         "examples/keynote-film.example.json",
-        "examples/KEYNOTE.example.md"
+        "examples/KEYNOTE.example.md",
+        "examples/hybrid-showcase/README.md",
+        "examples/hybrid-showcase/film.json"
       ]
+    }
+  ],
+  "runnableExamples": [
+    {
+      "id": "hybrid-showcase",
+      "dir": "examples/hybrid-showcase",
+      "command": "npm run example:hybrid",
+      "purpose": "Self-contained hybrid product showcase mixing real Playwright walkthrough clips with polished Apple-style interstitials (title, words, stat, lift, bento, recap, endcard) with zero image or video generation."
     }
   ],
   "nativeHelpers": {

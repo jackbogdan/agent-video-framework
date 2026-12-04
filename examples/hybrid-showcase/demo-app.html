@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PulseDeploy — Release Console</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #182030;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f5f8;
+      --muted: #8b95a7;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 248px 1fr;
+      overflow: hidden;
+    }
+    aside {
+      background: #0e121b;
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+    }
+    nav { display: flex; flex-direction: column; gap: 4px; }
+    nav button {
+      all: unset;
+      cursor: pointer;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    nav button:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+    nav button[aria-selected="true"] { background: rgba(59,130,246,0.14); color: #93c5fd; }
+    .pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16,185,129,0.15);
+      color: #34d399;
+    }
+    main {
+      padding: 28px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      overflow-y: auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 140ms ease, transform 80ms ease;
+    }
+    .btn:hover { background: #222c42; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger {
+      background: rgba(239,68,68,0.14);
+      border-color: rgba(239,68,68,0.35);
+      color: #fca5a5;
+    }
+    .btn-danger:hover { background: rgba(239,68,68,0.24); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .stat-label { color: var(--muted); font-size: 12px; font-weight: 500; }
+    .stat-value { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; margin-top: 6px; }
+    .stat-delta { font-size: 12px; color: #34d399; margin-top: 4px; }
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .table-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .table-head h2 { font-size: 15px; font-weight: 600; }
+    .row {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 120px 140px;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .row:last-child { border-bottom: none; }
+    .row-title { font-weight: 600; color: var(--text); }
+    .row-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      width: fit-content;
+    }
+    .badge-live { background: rgba(16,185,129,0.14); color: #34d399; }
+    .badge-prev { background: rgba(148,163,184,0.12); color: #cbd5e1; }
+    .badge-rolled { background: rgba(245,158,11,0.16); color: #fbbf24; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: 11px;
+      background: rgba(16,185,129,0.12);
+      border: 1px solid rgba(16,185,129,0.28);
+      color: #a7f3d0;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .banner.show { display: flex; }
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    .backdrop.open { display: flex; }
+    .dialog {
+      width: 440px;
+      background: #141a26;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .dialog h3 { font-size: 18px; font-weight: 700; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 500; }
+    input, select {
+      background: #0c1018;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 9px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div class="brand-dot">P</div>
+      <span>PulseDeploy</span>
+    </div>
+    <nav role="tablist" aria-label="Primary navigation">
+      <button role="tab" aria-selected="true" id="tab-deployments">Deployments <span class="pill">Live</span></button>
+      <button role="tab" aria-selected="false" id="tab-regions">Edge Regions</button>
+      <button role="tab" aria-selected="false" id="tab-audit">Audit Trail</button>
+    </nav>
+    <div style="margin-top:auto; padding:12px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid var(--border); font-size:12px; color:var(--muted);">
+      <div style="color:var(--text); font-weight:600; margin-bottom:4px;">Production Cluster</div>
+      18 edge regions · 99.99% uptime
+    </div>
+  </aside>
+
+  <main data-ready="true">
+    <header>
+      <div>
+        <h1>Production Releases</h1>
+        <div class="sub">Zero-downtime edge deployments with instant rollback</div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-primary" id="btn-new-release">New Release</button>
+      </div>
+    </header>
+
+    <div class="banner" id="status-banner" role="status">
+      <span id="status-banner-text"></span>
+      <span style="font-size:12px; opacity:0.8;">Verified across 18 regions</span>
+    </div>
+
+    <section class="stats" aria-label="Deployment metrics">
+      <div class="card">
+        <div class="stat-label">Active Release</div>
+        <div class="stat-value" id="metric-active">v2.4.0</div>
+        <div class="stat-delta" id="metric-state">Healthy · 18/18 regions</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Median Cold Deploy</div>
+        <div class="stat-value">2.8s</div>
+        <div class="stat-delta">−64% vs v1 pipeline</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Rollback Latency</div>
+        <div class="stat-value">0.8s</div>
+        <div class="stat-delta">Atomic pointer swap</div>
+      </div>
+    </section>
+
+    <section class="table-card" aria-label="Release history" data-surface="releases.table">
+      <div class="table-head">
+        <h2>Release History</h2>
+        <span style="font-size:12px; color:var(--muted);" id="release-count">3 releases</span>
+      </div>
+      <div id="release-rows"></div>
+    </section>
+  </main>
+
+  <div class="backdrop" id="modal-backdrop">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <h3 id="dialog-title">Ship New Release</h3>
+      <label>
+        Release version
+        <input type="text" id="input-version" aria-label="Release version" placeholder="v2.5.0" />
+      </label>
+      <label>
+        Rollout strategy
+        <select id="input-strategy" aria-label="Rollout strategy">
+          <option value="Global atomic cutover">Global atomic cutover</option>
+          <option value="Canary 10% -> 100%">Canary 10% -> 100%</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn" id="btn-cancel">Cancel</button>
+        <button class="btn btn-primary" id="btn-deploy">Deploy Now</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const releases = [
+      { id: 'v2.4.0', note: 'Streaming edge cache + WebSocket pooling', region: 'Global (18)', status: 'Live', time: '12m ago' },
+      { id: 'v2.3.9', note: 'Adaptive rate limiter improvements', region: 'Global (18)', status: 'Previous', time: '2h ago' },
+      { id: 'v2.3.8', note: 'Region failover telemetry upgrade', region: 'Global (18)', status: 'Previous', time: '1d ago' },
+    ];
+
+    const rowsEl = document.getElementById('release-rows');
+    const countEl = document.getElementById('release-count');
+    const activeEl = document.getElementById('metric-active');
+    const stateEl = document.getElementById('metric-state');
+    const bannerEl = document.getElementById('status-banner');
+    const bannerText = document.getElementById('status-banner-text');
+    const modal = document.getElementById('modal-backdrop');
+    const versionInput = document.getElementById('input-version');
+
+    function showBanner(text) {
+      bannerText.textContent = text;
+      bannerEl.classList.add('show');
+    }
+
+    function render() {
+      countEl.textContent = `${releases.length} releases`;
+      const live = releases.find(r => r.status === 'Live') || releases[0];
+      activeEl.textContent = live.id;
+      rowsEl.innerHTML = releases.map((r) => {
+        const badgeCls = r.status === 'Live' ? 'badge-live' : r.status === 'Rolled back' ? 'badge-rolled' : 'badge-prev';
+        const actionBtn = r.status === 'Live'
+          ? '<span style="color:var(--muted); font-size:12px;">Current</span>'
+          : `<button class="btn btn-danger" data-rollback="${r.id}">Rollback to ${r.id}</button>`;
+        return `
+          <div class="row">
+            <div>
+              <div class="row-title">${r.id}</div>
+              <div class="row-meta">${r.note}</div>
+            </div>
+            <div style="color:var(--muted);">${r.region}</div>
+            <div><span class="badge ${badgeCls}"><span class="dot"></span>${r.status}</span></div>
+            <div style="color:var(--muted);">${r.time}</div>
+            <div style="text-align:right;">${actionBtn}</div>
+          </div>
+        `;
+      }).join('');
+
+      rowsEl.querySelectorAll('[data-rollback]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-rollback');
+          for (const r of releases) {
+            if (r.status === 'Live') r.status = 'Rolled back';
+          }
+          const picked = releases.find(r => r.id === targetId);
+          if (picked) {
+            picked.status = 'Live';
+            picked.time = 'Just now';
+          }
+          stateEl.textContent = `Restored ${targetId} in 0.8s`;
+          showBanner(`Rolled back production traffic to ${targetId} in 0.8s`);
+          render();
+        });
+      });
+    }
+
+    document.getElementById('btn-new-release').addEventListener('click', () => {
+      versionInput.value = '';
+      modal.classList.add('open');
+      versionInput.focus();
+    });
+    document.getElementById('btn-cancel').addEventListener('click', () => modal.classList.remove('open'));
+    document.getElementById('btn-deploy').addEventListener('click', () => {
+      const ver = versionInput.value.trim() || 'v2.5.0';
+      const strat = document.getElementById('input-strategy').value;
+      for (const r of releases) if (r.status === 'Live') r.status = 'Previous';
+      releases.unshift({ id: ver, note: `${strat} · Verified`, region: 'Global (18)', status: 'Live', time: 'Just now' });
+      modal.classList.remove('open');
+      stateEl.textContent = `Live · 2.8s cutover`;
+      showBanner(`Release ${ver} is live across all 18 edge regions`);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

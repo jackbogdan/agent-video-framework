@@ -62,14 +62,14 @@
             "name": "Create"
           },
           "postAssert": {
-            "textContains": "Q4 Launch"
+            "textContent": "Q4 Launch"
           }
         },
         {
           "type": "checkpoint",
           "name": "project-created",
           "expected": {
-            "textContains": "Q4 Launch"
+            "textContent": "Q4 Launch"
           }
         }
       ]

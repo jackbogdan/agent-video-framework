@@ -1,0 +1,43 @@
+# Hybrid Product Showcase Example
+
+A **middle tier** between a plain screen walkthrough and a full Apple-style keynote:
+
+- **Real recorded clips of your app in use** (`screen` shots with automatic camera framing + drawn cursor driven by walkthrough telemetry, plus `lift` close-ups cropped straight from the recordings)
+- **Polished interstitials that explain how things work** (`title` section cards, `words` kinetic phrases, `stat` callouts, `motion` bento summary, automatic `recap` hero strip, and `endcard`)
+- **Zero generated images, zero generated video, zero virtual sets, and zero paid video APIs** — 100% deterministic HTML/CSS + real Playwright recordings!
+
+## Run it end-to-end
+
+From the repository root (after `npm install && npm run build`):
+
+```bash
+# Fast preview render (960x540 @ 15fps, silent — no API keys required)
+npm run example:hybrid
+
+# Full 1080p @ 30fps render
+node examples/hybrid-showcase/run.mjs --full
+
+# Full 1080p with ElevenLabs voiceover (requires ELEVENLABS_API_KEY)
+node examples/hybrid-showcase/run.mjs --full --narrate
+```
+
+Outputs are written under `examples/hybrid-showcase/out/film/`:
+- `pulsedeploy-2.5-hybrid-showcase.mp4` — the final stitched video
+- `pulsedeploy-2.5-hybrid-showcase.sheet.jpg` — contact sheet for fast visual review
+- `pulsedeploy-2.5-hybrid-showcase.vtt` — timed WebVTT captions (when narrated)
+
+## How it works
+
+| Step | Files | What happens |
+|------|-------|--------------|
+| 1. Target app | `demo-app.html` | Self-contained interactive console served locally by `run.mjs` |
+| 2. Record real clips | `scripts/deploy-flow.json`, `scripts/rollback-flow.json` | `runWalkthrough()` captures `demo.mp4` + `demo.positions.json` + `demo.timing.json` with checkpoint gating |
+| 3. Assemble hybrid film | `film.json` | `renderKeynote()` weaves `screen` (auto-camera + cursor) and `lift` shots with `title`, `words`, `stat`, `motion` (`bento`), `recap`, and `endcard` interstitials |
+
+## Adapting this pattern to your own app
+
+1. Replace `scripts/*.json` with walkthrough scripts pointing at your running app's seeded demo URL (use `avf discover <url>` to find resilient semantic targets).
+2. Record each focused product clip with `avf record <flow.json> clips/<name>` — every recording emits `demo.mp4`, `demo.positions.json`, and `demo.timing.json`.
+3. Reference those clips in your `film.json` as `"type": "screen"` (with `"camera": "auto"`, `"cursor": true`, `"frame": "window"`) and `"type": "lift"` (cropped callouts from a timestamp in the same clip).
+4. Frame each clip with `"title"`, `"words"`, `"stat"`, `"motion"` (`bento`, `stack`, `bars`, `pick`), `"recap"`, and `"endcard"` interstitials.
+5. Lint with `avf keynote film.json --lint`, preview with `--preview`, then render final with `--narrate`.

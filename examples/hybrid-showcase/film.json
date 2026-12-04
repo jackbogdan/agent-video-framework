@@ -1,0 +1,145 @@
+{
+  "format": "keynote",
+  "title": "PulseDeploy 2.5 Hybrid Showcase",
+  "voice": {
+    "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+    "modelId": "eleven_v4"
+  },
+  "acts": [
+    {
+      "id": "open",
+      "kind": "open",
+      "backdrop": "night",
+      "script": "{title} Meet PulseDeploy two point five. {words} Real deployments, zero downtime, and instant rollback.",
+      "shots": [
+        {
+          "id": "title",
+          "type": "title",
+          "eyebrow": "Product Showcase",
+          "text": "PulseDeploy 2.5",
+          "tone": "gradient"
+        },
+        {
+          "id": "words",
+          "type": "words",
+          "phrases": [
+            "Real deployments",
+            "Zero downtime",
+            "Instant rollback"
+          ],
+          "tone": "ink"
+        }
+      ]
+    },
+    {
+      "id": "deploy",
+      "kind": "chapter",
+      "backdrop": "mist",
+      "script": "{deploy_title} Shipping a release takes one click. {deploy_screen} Open the release dialog, enter a version, and deploy straight to all eighteen edge regions. {deploy_lift} Every region verifies the cutover automatically in under three seconds.",
+      "shots": [
+        {
+          "id": "deploy_title",
+          "type": "title",
+          "text": "One-click releases",
+          "tone": "section"
+        },
+        {
+          "id": "deploy_screen",
+          "type": "screen",
+          "src": "out/clips/deploy/demo.mp4",
+          "camera": "auto",
+          "cursor": true,
+          "frame": "window",
+          "claim": "Ship to 18 regions in one click"
+        },
+        {
+          "id": "deploy_lift",
+          "type": "lift",
+          "src": "out/clips/deploy/demo.mp4",
+          "at": 7.5,
+          "crop": { "x": 264, "y": 96, "w": 1140, "h": 310 },
+          "caption": "Verified live across all 18 edge regions in 2.8s"
+        }
+      ]
+    },
+    {
+      "id": "rollback",
+      "kind": "chapter",
+      "backdrop": "graphite",
+      "script": "{rollback_title} Recovery is just as fast. {rollback_stat} Atomic pointer swaps restore previous builds in under a second. {rollback_screen} Pick any verified version in release history and production traffic switches back immediately.",
+      "shots": [
+        {
+          "id": "rollback_title",
+          "type": "title",
+          "text": "Instant rollback",
+          "tone": "section"
+        },
+        {
+          "id": "rollback_stat",
+          "type": "stat",
+          "value": "0.8s",
+          "label": "Atomic traffic rollback"
+        },
+        {
+          "id": "rollback_screen",
+          "type": "screen",
+          "src": "out/clips/rollback/demo.mp4",
+          "camera": "auto",
+          "cursor": true,
+          "frame": "window",
+          "claim": "Instant 0.8s traffic rollback"
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "kind": "chapter",
+      "backdrop": "paper",
+      "script": "{arch_title} Everything fits in one workflow. {bento} Atomic cutovers, live health checks, global edge routing, and instant history — built into a single console. {recap} Real product workflows, framed with clarity.",
+      "shots": [
+        {
+          "id": "arch_title",
+          "type": "title",
+          "text": "Built for shipping",
+          "tone": "section"
+        },
+        {
+          "id": "bento",
+          "type": "motion",
+          "template": "bento",
+          "tone": "dark",
+          "areas": [
+            "hero hero deploy rollback",
+            "hero hero chips  regions"
+          ],
+          "items": [
+            { "area": "hero", "kind": "hero", "label": "PulseDeploy", "sub": "Edge release engine", "color": "#2563EB", "color2": "#7C3AED" },
+            { "area": "deploy", "kind": "text", "label": "2.8s", "sub": "Cold deploy" },
+            { "area": "rollback", "kind": "text", "label": "0.8s", "sub": "Rollback" },
+            { "area": "chips", "kind": "chips", "label": "Safety", "list": ["Probes", "Canary", "Audit"] },
+            { "area": "regions", "kind": "text", "label": "18 Regions", "sub": "Global edge" }
+          ]
+        },
+        {
+          "id": "recap",
+          "type": "recap"
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "backdrop": "night",
+      "script": "{endcard} PulseDeploy two point five is ready for your team today.",
+      "shots": [
+        {
+          "id": "endcard",
+          "type": "endcard",
+          "title": "PulseDeploy 2.5",
+          "subtitle": "Available today",
+          "url": "pulsedeploy.example.com"
+        }
+      ]
+    }
+  ]
+}

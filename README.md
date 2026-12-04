@@ -11,7 +11,11 @@ pipeline for:
 2. **Framed Product Shots** (`skills/product-shots`) — element-measured UI crops with
    proportional padding, deterministic staging, and automated quality gates (never raw
    full-viewport dumps).
-3. **Apple-Style Keynote Announcement Films** (`skills/keynote-film`) — script-first launch
+3. **Hybrid Product Showcases** (`examples/hybrid-showcase/`) — real recorded clips of your
+   app (`screen` with auto-camera + cursor, `lift` callouts) woven with polished Apple-style
+   interstitials (`title`, `words`, `stat`, `motion` bento, `recap`, `endcard`) — **zero image
+   generation, zero video generation, zero virtual sets**. Run it locally with `npm run example:hybrid`.
+4. **Apple-Style Keynote Announcement Films** (`skills/keynote-film`) — script-first launch
    films with a generated architectural set, drone bookends, LED video wall, real product UI
    beats, kinetic typography, continuous voice takes with `{cue}` alignment, ducked `-16 LUFS`
    music mastering, and a 23-point automated + contact-sheet quality rubric.

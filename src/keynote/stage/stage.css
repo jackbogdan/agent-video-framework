@@ -382,37 +382,37 @@ html, body {
 
 /* Apple bento: light field, white tiles of different sizes, one idea and one motion each */
 .flat-bento { background: #f5f5f7; }
-.bento-grid { position: absolute; left: 64px; top: 56px; right: 64px; bottom: 56px; display: grid; gap: 22px; }
-.bento-tile { position: relative; overflow: hidden; border-radius: 34px; background: #fff; padding: 30px 34px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; opacity: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
-.bento-head { font-family: var(--display); font-weight: 600; font-size: 32px; line-height: 1.12; color: #1d1d1f; letter-spacing: -0.01em; }
-.bento-sub { font-family: var(--font); font-size: 21px; line-height: 1.3; color: #6e6e73; margin-top: 8px; }
+.bento-grid { position: absolute; left: calc(var(--h) * 0.059); top: calc(var(--h) * 0.052); right: calc(var(--h) * 0.059); bottom: calc(var(--h) * 0.052); display: grid; gap: calc(var(--h) * 0.02); }
+.bento-tile { position: relative; overflow: hidden; border-radius: calc(var(--h) * 0.031); background: #fff; padding: calc(var(--h) * 0.028) calc(var(--h) * 0.031); box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; opacity: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+.bento-head { font-family: var(--display); font-weight: 600; font-size: calc(var(--h) * 0.03); line-height: 1.12; color: #1d1d1f; letter-spacing: -0.01em; }
+.bento-sub { font-family: var(--font); font-size: calc(var(--h) * 0.019); line-height: 1.3; color: #6e6e73; margin-top: calc(var(--h) * 0.007); }
 .bento-k-hero { background-size: 200% 200%; align-items: center; justify-content: center; text-align: center; }
-.bento-hero-icon { width: 150px; height: 150px; background: #fff; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; margin-bottom: 26px; }
-.bento-hero-word { font-family: var(--display); font-weight: 700; font-size: 104px; line-height: 1; color: #fff; letter-spacing: -0.02em; }
-.bento-hero-sub { font-family: var(--display); font-weight: 500; font-size: 34px; color: rgba(255,255,255,0.86); margin-top: 16px; }
-.bento-icon { width: 104px; height: 104px; margin-bottom: auto; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: left top; mask-position: left top; transform-origin: 0 0; }
-.bento-big { font-family: var(--display); font-weight: 700; font-size: 78px; line-height: 1.02; letter-spacing: -0.02em; color: transparent; -webkit-background-clip: text; background-clip: text; margin-bottom: auto; transform-origin: 0 0; padding: 0 0.06em 6px 0; white-space: nowrap; }
-.bento-chips { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: auto; }
-.bento-chip { display: inline-flex; align-items: center; gap: 12px; padding: 16px 26px; border-radius: 999px; background: #f2f2f5; font-family: var(--font); font-weight: 500; font-size: 30px; color: #1d1d1f; }
-.bento-chip-icon { width: 32px; height: 32px; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-.bento-marquee { margin: auto -34px; display: flex; flex-direction: column; gap: 4px; }
-.bento-mline { white-space: nowrap; font-family: var(--display); font-weight: 700; font-size: 70px; line-height: 1.12; letter-spacing: -0.02em; }
-.bento-mword { margin-right: 34px; }
-.bento-diff { display: flex; flex-direction: column; gap: 14px; margin-bottom: auto; padding-top: 10px; }
-.bento-dline { height: 20px; border-radius: 8px; background: #e5e5ea; width: 0; }
+.bento-hero-icon { width: calc(var(--h) * 0.139); height: calc(var(--h) * 0.139); background: #fff; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; margin-bottom: calc(var(--h) * 0.024); }
+.bento-hero-word { font-family: var(--display); font-weight: 700; font-size: calc(var(--h) * 0.082); line-height: 1; color: #fff; letter-spacing: -0.02em; }
+.bento-hero-sub { font-family: var(--display); font-weight: 500; font-size: calc(var(--h) * 0.031); color: rgba(255,255,255,0.86); margin-top: calc(var(--h) * 0.015); }
+.bento-icon { width: calc(var(--h) * 0.096); height: calc(var(--h) * 0.096); margin-bottom: auto; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: left top; mask-position: left top; transform-origin: 0 0; }
+.bento-big { font-family: var(--display); font-weight: 700; font-size: calc(var(--h) * 0.068); line-height: 1.02; letter-spacing: -0.02em; color: transparent; -webkit-background-clip: text; background-clip: text; margin-bottom: auto; transform-origin: 0 0; padding: 0 0.06em calc(var(--h) * 0.006) 0; white-space: nowrap; }
+.bento-chips { display: flex; flex-wrap: wrap; gap: calc(var(--h) * 0.011); margin-bottom: auto; }
+.bento-chip { display: inline-flex; align-items: center; gap: calc(var(--h) * 0.011); padding: calc(var(--h) * 0.014) calc(var(--h) * 0.022); border-radius: 999px; background: #f2f2f5; font-family: var(--font); font-weight: 500; font-size: calc(var(--h) * 0.026); color: #1d1d1f; }
+.bento-chip-icon { width: calc(var(--h) * 0.03); height: calc(var(--h) * 0.03); -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.bento-marquee { margin: auto calc(var(--h) * -0.031); display: flex; flex-direction: column; gap: calc(var(--h) * 0.004); }
+.bento-mline { white-space: nowrap; font-family: var(--display); font-weight: 700; font-size: calc(var(--h) * 0.065); line-height: 1.12; letter-spacing: -0.02em; }
+.bento-mword { margin-right: calc(var(--h) * 0.031); }
+.bento-diff { display: flex; flex-direction: column; gap: calc(var(--h) * 0.013); margin-bottom: auto; padding-top: calc(var(--h) * 0.009); }
+.bento-dline { height: calc(var(--h) * 0.019); border-radius: calc(var(--h) * 0.007); background: #e5e5ea; width: 0; }
 .bento-dline.add { background: #34c759; }
 .bento-dline.del { background: #ff453a; }
-.bento-search { display: flex; align-items: center; gap: 14px; margin-bottom: auto; padding: 16px 22px; border-radius: 18px; background: #f2f2f5; font-family: var(--font); font-size: 30px; color: #1d1d1f; }
-.bento-search-icon { width: 30px; height: 30px; background: #8e8e93; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-.bento-caret { width: 3px; height: 34px; background: #0a84ff; margin-left: -10px; }
-.bento-ui { width: 100%; margin-bottom: auto; border-radius: 16px; }
-.bento-k-icon .bento-head, .bento-k-search .bento-head { font-size: 29px; }
+.bento-search { display: flex; align-items: center; gap: calc(var(--h) * 0.013); margin-bottom: auto; padding: calc(var(--h) * 0.015) calc(var(--h) * 0.02); border-radius: calc(var(--h) * 0.017); background: #f2f2f5; font-family: var(--font); font-size: calc(var(--h) * 0.028); color: #1d1d1f; }
+.bento-search-icon { width: calc(var(--h) * 0.028); height: calc(var(--h) * 0.028); background: #8e8e93; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.bento-caret { width: calc(var(--h) * 0.003); height: calc(var(--h) * 0.031); background: #0a84ff; margin-left: calc(var(--h) * -0.009); }
+.bento-ui { width: 100%; margin-bottom: auto; border-radius: calc(var(--h) * 0.015); }
+.bento-k-icon .bento-head, .bento-k-search .bento-head { font-size: calc(var(--h) * 0.027); }
 /* Brand hero tile: the homepage hero (CubePlane field, veil, app icon, white type) */
-.bento-k-brand { background: #000; justify-content: flex-start; padding-top: 64px; }
+.bento-k-brand { background: #000; justify-content: flex-start; padding-top: calc(var(--h) * 0.059); }
 .bento-hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .bento-hero-veil { position: absolute; left: 0; right: 0; top: 0; height: 78%; background: linear-gradient(180deg, #000 0%, rgba(0,0,0,0.55) 42%, transparent 100%); }
 .bento-k-brand > :not(.bento-hero-bg):not(.bento-hero-veil) { position: relative; }
-.bento-hero-mark { width: 132px; height: 132px; border-radius: 22%; margin-bottom: 28px;
+.bento-hero-mark { width: calc(var(--h) * 0.122); height: calc(var(--h) * 0.122); border-radius: 22%; margin-bottom: calc(var(--h) * 0.026);
   box-shadow: 0 0 0 1.5px rgba(255,255,255,0.16), 0 34px 80px -34px rgba(110,123,242,0.75); }
-.bento-k-brand .bento-hero-word { font-size: 88px; }
+.bento-k-brand .bento-hero-word { font-size: calc(var(--h) * 0.081); }
 .bento-k-brand .bento-hero-sub { font-weight: 500; color: rgba(255,255,255,0.78); }

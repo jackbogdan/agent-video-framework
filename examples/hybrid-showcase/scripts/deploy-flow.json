@@ -1,0 +1,76 @@
+{
+  "platform": "web",
+  "url": "http://127.0.0.1:4179/demo-app.html",
+  "readySelector": "[data-ready=\"true\"]",
+  "windowWidth": 1440,
+  "windowHeight": 900,
+  "segments": [
+    {
+      "scene": "opening",
+      "actions": [
+        {
+          "type": "wait",
+          "duration": 0.6
+        },
+        {
+          "type": "checkpoint",
+          "name": "console-ready",
+          "expected": {
+            "visible": "[data-surface=\"releases.table\"]"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "arc",
+      "actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "New Release"
+          },
+          "attentionDuration": 0.45,
+          "postAssert": {
+            "visible": "[role=\"dialog\"]"
+          }
+        },
+        {
+          "type": "type",
+          "target": {
+            "role": "textbox",
+            "name": "Release version"
+          },
+          "text": "v2.5.0"
+        },
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Deploy Now"
+          },
+          "attentionDuration": 0.4,
+          "postAssert": {
+            "textContent": "Release v2.5.0 is live"
+          }
+        },
+        {
+          "type": "checkpoint",
+          "name": "release-live",
+          "expected": {
+            "textContent": "Release v2.5.0 is live"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "closing",
+      "actions": [
+        {
+          "type": "wait",
+          "duration": 1.2
+        }
+      ]
+    }
+  ]
+}

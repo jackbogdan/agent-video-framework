@@ -15,8 +15,9 @@ native Swift overlay helpers.
 | Goal | Skill to load | Primary engine command / MCP tool |
 |------|---------------|-----------------------------------|
 | Feature demo, PR walkthrough, onboarding video, narrated UI clip | `skills/walkthrough-video/SKILL.md` | `avf record` / `avf_record_walkthrough` |
+| **Hybrid product showcase** (real app clips + polished interstitials, zero image/video gen) | `skills/walkthrough-video/SKILL.md` + `examples/hybrid-showcase/README.md` | `avf record` -> `avf keynote` (`screen`, `lift`, `title`, `words`, `stat`, `motion`, `recap`, `endcard`) |
 | Release-note images, changelog embeds, crisp framed UI crops | `skills/product-shots/SKILL.md` | `avf screenshot` / `avf_capture_screenshot` |
-| Apple-style launch or release announcement film (set, drone bookends, LED wall, real UI beats, voice + music, quality rubric) | `skills/keynote-film/SKILL.md` | `avf keynote` / `avf_render_keynote` |
+| Full Apple-style launch announcement film (generated set, drone bookends, LED wall, voice + music, rubric) | `skills/keynote-film/SKILL.md` | `avf keynote` / `avf_render_keynote` |
 
 For a machine-readable index of every skill, script, CLI command, and MCP tool, read `FRAMEWORK.json`.
 

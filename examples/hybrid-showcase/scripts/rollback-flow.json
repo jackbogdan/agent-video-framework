@@ -1,0 +1,57 @@
+{
+  "platform": "web",
+  "url": "http://127.0.0.1:4179/demo-app.html",
+  "readySelector": "[data-ready=\"true\"]",
+  "windowWidth": 1440,
+  "windowHeight": 900,
+  "segments": [
+    {
+      "scene": "opening",
+      "actions": [
+        {
+          "type": "wait",
+          "duration": 0.6
+        },
+        {
+          "type": "checkpoint",
+          "name": "history-visible",
+          "expected": {
+            "visible": "[data-surface=\"releases.table\"]"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "arc",
+      "actions": [
+        {
+          "type": "click",
+          "target": {
+            "role": "button",
+            "name": "Rollback to v2.3.9"
+          },
+          "attentionDuration": 0.5,
+          "postAssert": {
+            "textContent": "Rolled back production traffic to v2.3.9"
+          }
+        },
+        {
+          "type": "checkpoint",
+          "name": "rollback-complete",
+          "expected": {
+            "textContent": "Rolled back production traffic to v2.3.9"
+          }
+        }
+      ]
+    },
+    {
+      "scene": "closing",
+      "actions": [
+        {
+          "type": "wait",
+          "duration": 1.2
+        }
+      ]
+    }
+  ]
+}
