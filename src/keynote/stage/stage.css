@@ -114,13 +114,20 @@ html, body {
   overflow: hidden;
   border-radius: calc(var(--h) * 0.014);
   box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.08),
-    0 calc(var(--h) * 0.02) calc(var(--h) * 0.05) rgba(20, 20, 40, 0.10),
-    0 calc(var(--h) * 0.05) calc(var(--h) * 0.14) rgba(20, 20, 40, 0.18);
-  background: #fff;
+    0 calc(var(--h) * 0.02) calc(var(--h) * 0.05) rgba(20, 20, 40, 0.12),
+    0 calc(var(--h) * 0.05) calc(var(--h) * 0.14) rgba(20, 20, 40, 0.22);
+  background: transparent;
+  isolation: isolate;
+  transform: translateZ(0);
 }
 .window.bare { border-radius: 0; box-shadow: none; }
-.window img.frame { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.window img.frame {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  display: block;
+}
 .cursor {
   position: absolute;
   width: 26px;
@@ -147,8 +154,10 @@ html, body {
   position: absolute;
   left: 50%;
   top: 43%;
-  border-radius: calc(var(--h) * 0.018);
-  box-shadow: 0 calc(var(--h) * 0.04) calc(var(--h) * 0.12) rgba(20, 20, 50, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  display: block;
+  background: transparent;
+  border-radius: calc(var(--h) * 0.016);
+  box-shadow: 0 calc(var(--h) * 0.035) calc(var(--h) * 0.11) rgba(15, 20, 45, 0.24);
 }
 .caption {
   position: absolute;
@@ -206,11 +215,31 @@ html, body {
 /* ── Recap ──────────────────────────────────────────────────────────────── */
 .recap-item { position: absolute; inset: 0; display: none; }
 .recap-item.on { display: block; }
-.recap-item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.recap-item .scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.62) 100%); }
+.recap-frame {
+  position: absolute;
+  left: 50%;
+  top: 41%;
+  transform: translate(-50%, -50%);
+  width: 72%;
+  max-height: 62%;
+  aspect-ratio: 16 / 10;
+  border-radius: calc(var(--h) * 0.014);
+  overflow: hidden;
+  background: transparent;
+  box-shadow: 0 calc(var(--h) * 0.03) calc(var(--h) * 0.1) rgba(0, 0, 0, 0.55);
+  isolation: isolate;
+}
+.recap-frame img {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  object-fit: contain;
+  display: block;
+}
 .recap-item .claim {
   font-family: var(--display);
-  font-synthesis: none; position: absolute; left: 0; right: 0; bottom: 16%; text-align: center; color: #fff; font-size: calc(var(--h) * 0.056); font-weight: 700; letter-spacing: -0.03em; padding: 0 10%; }
+  font-synthesis: none; position: absolute; left: 0; right: 0; bottom: 16%; text-align: center; color: #fff; font-size: calc(var(--h) * 0.048); font-weight: 600; letter-spacing: -0.025em; padding: 0 10%; }
 
 /* ── Stage: a presentation space with an LED video wall ─────────────────── */
 .shot, .stage-screen-inner { color: var(--ink); }

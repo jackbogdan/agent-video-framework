@@ -563,12 +563,19 @@ export function cursorPath(telemetry: Telemetry, from = 0): CursorKey[] {
   return keys;
 }
 
-export function cursorAt(keys: CursorKey[], t: number): { x: number; y: number; pressed: number; ripple: number } | null {
+const CURSOR_IDLE_BEFORE_FADE = 0.5;
+const CURSOR_FADE_DURATION = 0.15;
+
+export function cursorAt(
+  keys: CursorKey[],
+  t: number,
+): { x: number; y: number; pressed: number; ripple: number; opacity: number } | null {
   if (keys.length === 0) return null;
   let x = keys[0].x;
   let y = keys[0].y;
   let pressed = 0;
   let ripple = 0;
+  let opacity = 0;
   for (let i = 1; i < keys.length; i++) {
     const k = keys[i];
     if (t >= k.t) {
@@ -582,8 +589,22 @@ export function cursorAt(keys: CursorKey[], t: number): { x: number; y: number; 
       if (d > -0.06 && d < 0.22) pressed = Math.max(pressed, d < 0 ? (d + 0.06) / 0.06 : 1 - d / 0.22);
       if (d >= 0 && d < 0.48) ripple = Math.max(ripple, d / 0.48);
     }
+    // Fade in 0.15s before movement starts, stay visible during move/click + 0.5s idle, then fade out over 0.15s
+    const fadeInStart = k.t - CURSOR_FADE_DURATION;
+    const activeEnd = Math.max(k.arrive, k.press ?? k.arrive);
+    const fadeOutStart = activeEnd + CURSOR_IDLE_BEFORE_FADE;
+    const fadeOutEnd = fadeOutStart + CURSOR_FADE_DURATION;
+    if (t >= fadeInStart && t <= fadeOutEnd) {
+      let localOp = 1;
+      if (t < k.t) {
+        localOp = smootherstep(clamp((t - fadeInStart) / CURSOR_FADE_DURATION, 0, 1));
+      } else if (t > fadeOutStart) {
+        localOp = 1 - smootherstep(clamp((t - fadeOutStart) / CURSOR_FADE_DURATION, 0, 1));
+      }
+      opacity = Math.max(opacity, localOp);
+    }
   }
-  return { x, y, pressed: round3(pressed), ripple: round3(ripple) };
+  return { x, y, pressed: round3(pressed), ripple: round3(ripple), opacity: round3(opacity) };
 }
 
 export interface LayerState {
@@ -595,7 +616,7 @@ export interface LayerState {
   dy: number;
   sourceTime?: number;
   camera?: CameraState;
-  cursor?: { x: number; y: number; pressed: number; ripple: number } | null;
+  cursor?: { x: number; y: number; pressed: number; ripple: number; opacity: number } | null;
 }
 
 export function frameAt(plan: FilmPlan, t: number): LayerState[] {

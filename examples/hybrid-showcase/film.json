@@ -62,7 +62,7 @@
           "type": "lift",
           "src": "out/clips/deploy/demo.mp4",
           "at": 7.5,
-          "crop": { "x": 0.18, "y": 0.095, "w": 0.8, "h": 0.36 },
+          "crop": { "x": 0.195, "y": 0.115, "w": 0.78, "h": 0.34 },
           "caption": "Verified live across all 18 edge regions in 2.8s"
         }
       ]

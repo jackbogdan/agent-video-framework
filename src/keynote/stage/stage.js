@@ -164,10 +164,16 @@
       }
       if (cursor && layer.cursor) {
         const k = layer.cursor;
-        cursor.style.display = 'block';
-        cursor.style.left = `${k.x * scale - 3}px`;
-        cursor.style.top = `${k.y * scale - 2}px`;
-        cursor.style.transform = `scale(${(1 - 0.12 * k.pressed) * cursorScale})`;
+        const op = k.opacity == null ? 1 : k.opacity;
+        if (op > 0.001) {
+          cursor.style.display = 'block';
+          cursor.style.opacity = String(op);
+          cursor.style.left = `${k.x * scale - 3}px`;
+          cursor.style.top = `${k.y * scale - 2}px`;
+          cursor.style.transform = `scale(${(1 - 0.12 * k.pressed) * cursorScale})`;
+        } else {
+          cursor.style.display = 'none';
+        }
         if (ripple) {
           const rp = k.ripple || 0;
           if (rp > 0 && rp < 1) {
@@ -1027,13 +1033,14 @@
     },
 
     recap(root, s) {
+      backdrop(root, 'night');
       const items = s.recap.map((r) => {
         const item = el('div', 'recap-item', root);
-        const img = el('img', '', item);
+        const frame = el('div', 'recap-frame', item);
+        const img = el('img', '', frame);
         img.src = r.src;
-        el('div', 'scrim', item);
         const claim = el('div', 'claim', item);
-        return { item, img, words: splitWords(claim, r.claim) };
+        return { item, frame, img, words: splitWords(claim, r.claim) };
       });
       const beat = s.duration / Math.max(1, items.length);
       return (lt) => {
@@ -1042,8 +1049,8 @@
         const cur = items[k];
         if (!cur) return;
         const local = lt - k * beat;
-        cur.img.style.transform = `scale(${1.05 - 0.05 * kease(local / 0.6)})`;
-        cur.words.forEach((w) => { w.style.opacity = String(smooth((local - 0.1) / 0.2)); w.style.transform = 'none'; w.style.filter = 'none'; });
+        cur.frame.style.transform = `translate(-50%, -50%) scale(${1.03 - 0.03 * kease(local / 0.55)})`;
+        cur.words.forEach((w) => { w.style.opacity = String(smooth((local - 0.08) / 0.2)); w.style.transform = 'none'; w.style.filter = 'none'; });
         return cur.img.decode().catch(() => {});
       };
     },

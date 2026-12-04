@@ -452,4 +452,19 @@ describe('scripted acts (one continuous take)', () => {
       expect(frameAt(plan, t).length).toBeGreaterThanOrEqual(1);
     }
   });
+
+  it('fades cursor in before movement and fades it out on inactivity', () => {
+    const keys = cursorPath({
+      positions: [{ actionIndex: 1, x: 500, y: 300, targetX: 460, targetY: 280, targetW: 80, targetH: 40 }],
+      timings: [{ actionIndex: 1, segmentIndex: 0, actionType: 'click', startTime: 2.0, endTime: 2.8, pointerArriveTime: 2.4, triggerTime: 2.6 }],
+    });
+    // Hidden while idle before first movement
+    expect(cursorAt(keys, 0.5)!.opacity).toBe(0);
+    // Visible during movement and click
+    expect(cursorAt(keys, 2.2)!.opacity).toBe(1);
+    expect(cursorAt(keys, 2.6)!.opacity).toBe(1);
+    // Still visible briefly right after click, then faded out after 0.65s idle
+    expect(cursorAt(keys, 2.9)!.opacity).toBe(1);
+    expect(cursorAt(keys, 3.4)!.opacity).toBe(0);
+  });
 });
