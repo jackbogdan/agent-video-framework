@@ -28,7 +28,7 @@ this page is the working subset the runbook uses. Lint with `render.sh FILM.json
     "mono": "JetBrains Mono, monospace",
     "fonts": [{ "family": "Bricolage Grotesque", "src": "fonts/display-bold.woff2", "weight": 700 }]
   },
-  "voice": { "provider": "kokoro", "voiceId": "am_michael", "settings": { "speed": 1.0 } },
+  "voice": { "provider": "kokoro", "voiceId": "af_heart", "dtype": "fp32", "settings": { "speed": 1.0 } },
   "// or ElevenLabs": { "provider": "elevenlabs", "voiceId": "<ElevenLabs voice id>", "modelId": "eleven_v4" },
   "music": { "cues": [{ "src": "/abs/open.mp3", "at": "start", "gainDb": -3 },
                       { "src": "/abs/outro.mp3", "at": "end", "gainDb": -3, "endPad": 0.2 }], "duckDb": 12 },

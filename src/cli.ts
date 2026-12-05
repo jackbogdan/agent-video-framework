@@ -180,11 +180,11 @@ async function main() {
       const printCuratedVoices = () => {
         for (const id of KOKORO_CURATED_VOICES) {
           const meta = KOKORO_VOICE_NOTES[id];
-          console.log(`  ${id.padEnd(14)} ${(meta?.accent || '').padEnd(9)} ${meta?.style || ''}`);
+          console.log(`  ${id.padEnd(14)} ${(meta?.accent || '').padEnd(9)} [${meta?.grade || '  '}]  ${meta?.style || ''}`);
         }
       };
       if (flags.bools.has('voices')) {
-        console.log('Curated Kokoro-82M voices (28 English voices bundled in kokoro-js):');
+        console.log('Top Kokoro-82M voices sorted by official Kokoro quality grade (28 English voices bundled):');
         printCuratedVoices();
         break;
       }
@@ -194,11 +194,11 @@ async function main() {
       console.log(`  model:  ${info.modelId} (${info.dtype})`);
       console.log(`  load:   ${(info.loadMs / 1000).toFixed(2)}s`);
       console.log(`  voices: ${info.voices.length} bundled`);
-      console.log(`\nRecommended voices:`);
+      console.log(`\nRecommended voices (prefer Grade A / A- with fp32 for best quality):`);
       printCuratedVoices();
       console.log(`\nUse with keynote films or walkthroughs:`);
-      console.log(`  avf keynote film.json out/ --narrate --tts kokoro --voice am_michael --no-subtitles`);
-      console.log(`  or set "voice": { "provider": "kokoro", "voiceId": "am_michael" } in film.json`);
+      console.log(`  avf keynote film.json out/ --narrate --tts kokoro --voice af_heart --no-subtitles`);
+      console.log(`  or set "voice": { "provider": "kokoro", "voiceId": "af_heart", "dtype": "fp32" } in film.json`);
       break;
     }
 

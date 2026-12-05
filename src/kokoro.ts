@@ -4,23 +4,21 @@ import type { CharacterAlignment, TtsFetcher, TtsRequest, TtsResult } from './tt
 
 export const KOKORO_MODEL_ID = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 export const DEFAULT_KOKORO_VOICE = 'af_heart';
-export const DEFAULT_KOKORO_DTYPE = 'q8';
+export const DEFAULT_KOKORO_DTYPE: KokoroDtype = 'fp32';
 
 export const KOKORO_CURATED_VOICES = [
   'af_heart',
   'af_bella',
-  'af_nova',
-  'af_sarah',
-  'af_sky',
-  'am_michael',
-  'am_fenrir',
-  'am_adam',
-  'am_echo',
-  'am_liam',
   'bf_emma',
-  'bf_isabella',
+  'af_nicole',
+  'af_sarah',
+  'af_aoede',
+  'af_kore',
+  'am_fenrir',
+  'am_puck',
+  'am_michael',
   'bm_george',
-  'bm_daniel',
+  'bm_fable',
 ] as const;
 
 export type KokoroDtype = 'fp32' | 'fp16' | 'q8' | 'q4' | 'q4f16';
@@ -31,21 +29,19 @@ export function resolveKokoroDtype(explicit?: string): KokoroDtype {
   throw new Error(`Unsupported Kokoro dtype "${raw}". Expected fp32, fp16, q8, q4, or q4f16.`);
 }
 
-export const KOKORO_VOICE_NOTES: Record<string, { accent: string; style: string }> = {
-  af_heart: { accent: 'US (F)', style: 'Warm, expressive keynote narrator (default)' },
-  af_bella: { accent: 'US (F)', style: 'Clear, upbeat product storyteller' },
-  af_nova: { accent: 'US (F)', style: 'Crisp, modern SaaS demo' },
-  af_sarah: { accent: 'US (F)', style: 'Calm, poised explainer' },
-  af_sky: { accent: 'US (F)', style: 'Light, friendly walkthrough' },
-  am_michael: { accent: 'US (M)', style: 'Authoritative, grounded keynote narrator' },
-  am_fenrir: { accent: 'US (M)', style: 'Deep, confident launch film' },
-  am_adam: { accent: 'US (M)', style: 'Direct, clear technical demo' },
-  am_echo: { accent: 'US (M)', style: 'Smooth, measured studio read' },
-  am_liam: { accent: 'US (M)', style: 'Approachable founder tone' },
-  bf_emma: { accent: 'UK (F)', style: 'Polished British editorial' },
-  bf_isabella: { accent: 'UK (F)', style: 'Warm British presenter' },
-  bm_george: { accent: 'UK (M)', style: 'Classic British keynote' },
-  bm_daniel: { accent: 'UK (M)', style: 'Crisp British technical' },
+export const KOKORO_VOICE_NOTES: Record<string, { accent: string; grade: string; style: string }> = {
+  af_heart: { accent: 'US (F)', grade: 'A ', style: 'Warm, expressive keynote narrator (default — highest fidelity)' },
+  af_bella: { accent: 'US (F)', grade: 'A-', style: 'Clear, natural product storyteller' },
+  bf_emma: { accent: 'UK (F)', grade: 'B-', style: 'Polished British editorial' },
+  af_nicole: { accent: 'US (F)', grade: 'B-', style: 'Soft, close-mic studio read' },
+  af_sarah: { accent: 'US (F)', grade: 'C+', style: 'Calm, poised explainer' },
+  af_aoede: { accent: 'US (F)', grade: 'C+', style: 'Clear, balanced presenter' },
+  af_kore: { accent: 'US (F)', grade: 'C+', style: 'Crisp, direct narration' },
+  am_fenrir: { accent: 'US (M)', grade: 'C+', style: 'Deep, confident launch film' },
+  am_puck: { accent: 'US (M)', grade: 'C+', style: 'Energetic, modern demo narrator' },
+  am_michael: { accent: 'US (M)', grade: 'C+', style: 'Grounded, measured keynote narrator' },
+  bm_george: { accent: 'UK (M)', grade: 'C ', style: 'Classic British keynote' },
+  bm_fable: { accent: 'UK (M)', grade: 'C ', style: 'Warm British storyteller' },
 };
 
 export interface KokoroOptions {

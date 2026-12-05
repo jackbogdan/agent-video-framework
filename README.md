@@ -65,7 +65,7 @@ node dist/cli.js screenshot http://localhost:3000 out/hero-card.png \
 node dist/cli.js keynote examples/keynote-film.example.json --lint
 node dist/cli.js keynote examples/keynote-film.example.json out/keynote --still 2
 node dist/cli.js keynote examples/keynote-film.example.json out/keynote --preview
-node dist/cli.js keynote examples/keynote-film.example.json out/keynote --narrate --tts kokoro --voice am_michael --no-subtitles
+node dist/cli.js keynote examples/keynote-film.example.json out/keynote --narrate --tts kokoro --voice af_heart --no-subtitles
 ```
 
 ### Local Offline Voiceover with Kokoro-82M (Zero API Keys)
@@ -73,11 +73,13 @@ node dist/cli.js keynote examples/keynote-film.example.json out/keynote --narrat
 `agent-video-framework` ships with [`kokoro-js`](https://www.npmjs.com/package/kokoro-js) so you can synthesize natural 24kHz narration locally without an ElevenLabs account or Python setup:
 
 ```bash
-npm run setup:kokoro          # one-time download of ~92MB q8 ONNX weights
-npm run avf -- setup-kokoro --voices   # list curated voices (28 English voices bundled)
+npm run setup:kokoro                   # one-time download of full-precision fp32 ONNX weights (~326MB)
+npm run avf -- setup-kokoro --voices   # list top voices with official Kokoro quality grades (28 English voices bundled)
 ```
 
-Use it via CLI (`--tts kokoro --voice am_michael`), environment variable (`AVF_TTS_PROVIDER=kokoro`), or in `film.json` / walkthrough scripts (`"voice": { "provider": "kokoro", "voiceId": "am_michael" }`). Passing `--no-subtitles` keeps the video footage clean while still emitting synced `.srt` and `.vtt` caption sidecar files.
+**Recommended settings:** Use full-precision **`fp32`** (default) with Kokoro's highest-graded voices — **`af_heart` (Grade A)**, **`af_bella` (Grade A-)**, or **`bf_emma` (Grade B-, UK)**. Male Kokoro voices top out at Grade `C+` (`am_fenrir`, `am_puck`, `am_michael`); pass `--dtype q8` (`~92MB`) only if you want a smaller/faster quantized download.
+
+Use it via CLI (`--tts kokoro --voice af_heart`), environment variable (`AVF_TTS_PROVIDER=kokoro`), or in `film.json` (`"voice": { "provider": "kokoro", "voiceId": "af_heart", "dtype": "fp32" }`). Passing `--no-subtitles` keeps the video footage clean while still emitting synced `.srt` and `.vtt` caption sidecar files.
 
 ---
 
@@ -151,8 +153,8 @@ Copy `.env.example` to `.env` (never commit `.env`):
 | Variable | Required? | Used for |
 |----------|-----------|----------|
 | `AVF_TTS_PROVIDER` | Optional | Default TTS engine: `elevenlabs` (default) or `kokoro` (local offline Kokoro-82M) |
-| `AVF_KOKORO_VOICE` | Optional | Default Kokoro-82M voice ID (default `af_heart`; e.g. `am_michael`, `bm_george`, `af_bella`) |
-| `AVF_KOKORO_DTYPE` | Optional | Kokoro-82M ONNX quantization: `q8` (default, ~92MB), `fp16`, `fp32`, `q4`, `q4f16` |
+| `AVF_KOKORO_VOICE` | Optional | Default Kokoro-82M voice ID (default `af_heart` [Grade A]; also `af_bella` [A-], `bf_emma` [B-], `am_fenrir`/`am_puck` [C+]) |
+| `AVF_KOKORO_DTYPE` | Optional | Kokoro-82M ONNX precision: `fp32` (default, ~326MB, best articulation), `fp16` (~163MB), `q8` (~92MB), `q4`, `q4f16` |
 | `ELEVENLABS_API_KEY` | Optional | ElevenLabs TTS (`--narrate --tts elevenlabs`) and keynote music |
 | `FAL_KEY` | Optional | Keynote generated video motion (`fal-motion.py`) |
 | `OPENROUTER_API_KEY` | Optional | Budget keynote video testing (`openrouter-video.py`) |
