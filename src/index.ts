@@ -1,7 +1,8 @@
 export * from './schema.js';
 export { TargetResolutionError, normalizeTarget, targetDescription, rankTargetCandidates, discoverTargets, resolveTarget, type DiscoveredTarget, type ResolvedTarget } from './targets.js';
 export { sha256, stableStringify, hashObject, ContentCache, compileCacheKey, compilerVersion, ensureCompiled, type CacheOptions, type CompileSpec, type CompileResult } from './cache.js';
-export { clipCacheKey, elevenLabsFetcher, generateNarration, type CharacterAlignment, type NarrationClip, type NarrationManifest, type TtsRequest, type TtsResult, type TtsFetcher, type GenerateNarrationOptions } from './tts.js';
+export { clipCacheKey, elevenLabsFetcher, generateNarration, resolveTtsProvider, type TtsProvider, type CharacterAlignment, type NarrationClip, type NarrationManifest, type TtsRequest, type TtsResult, type TtsFetcher, type GenerateNarrationOptions } from './tts.js';
+export { KOKORO_MODEL_ID, DEFAULT_KOKORO_VOICE, DEFAULT_KOKORO_DTYPE, KOKORO_CURATED_VOICES, KOKORO_VOICE_NOTES, splitIntoSpeechChunks, buildWeightedAlignment, createKokoroFetcher, kokoroFetcher, isKokoroAvailable, setupKokoro, type KokoroDtype, type KokoroOptions, type KokoroSetupResult } from './kokoro.js';
 export * from './timeline.js';
 export { detectEncoder, encoderArgs, buildFfmpegArgs, composite, alignmentToWords, buildCues, buildVtt, buildSrt, buildAss, buildAssHeader, resolveSubtitleTheme, hexToAssColor, hexToRgba, renderCaptionOverlays, splitCaptionChunks, splitCaptionPhrases, hasAssFilter, probeVideoSize, SUBTITLE_PRESETS, DEFAULT_SUBTITLE_THEME, retimeEvents, type CompositeOptions, type CompositeResult, type CaptionOverlayItem, type CaptionOverlayTracks, type ResolvedSubtitleTheme, type WordTiming, type CaptionCue } from './compositor.js';
 export * from './driver.js';

@@ -6,6 +6,7 @@ export type Scene = 'opening' | 'arc' | 'closing';
 export type SegmentTiming = 'during' | 'before';
 
 export interface NarrationConfig {
+  provider?: 'elevenlabs' | 'kokoro';
   voiceId?: string;
   modelId?: string;
   segmentGap?: number;

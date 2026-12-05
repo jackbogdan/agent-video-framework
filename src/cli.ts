@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runWalkthrough } from './engine.js';
 import { normalizeScript, validateScript } from './schema.js';
-import { generateNarration } from './tts.js';
+import { generateNarration, resolveTtsProvider, type TtsProvider } from './tts.js';
+import { DEFAULT_KOKORO_DTYPE, KOKORO_CURATED_VOICES, KOKORO_VOICE_NOTES, isKokoroAvailable, setupKokoro, type KokoroDtype } from './kokoro.js';
 import { checkSurfaceContract, loadSurfaceMap } from './surfaces.js';
 import { validateScriptAgainstApp } from './validate.js';
 import { resolveFfmpeg, resolveFfprobe } from './ffmpeg-path.js';
@@ -48,15 +49,16 @@ function printHelp() {
 
 Usage:
   avf doctor
+  avf setup-kokoro [--dtype fp32|fp16|q8|q4|q4f16] [--voices]
   avf discover <url> [--query <text>] [--role <role>] [--limit <n>]
   avf validate <script.json>
   avf exec <script.json> [outputDir] [--url <baseUrl>]
-  avf tts <script.json> <clipsDir> [--cache-dir <dir>]
-  avf record <script.json> <outputDir> [--narrate] [--subtitles | --no-subtitles] [--karaoke] [--subtitle-theme dark|light|brand|bold|minimal] [--subtitle-bg <hex>] [--subtitle-bg-opacity <0-1>] [--subtitle-color <hex>] [--subtitle-font <name>] [--subtitle-size <px>] [--no-cache] [--no-gate] [--software] [--headed] [--cache-dir <dir>]
+  avf tts <script.json> <clipsDir> [--tts elevenlabs|kokoro] [--voice <voiceId>] [--cache-dir <dir>]
+  avf record <script.json> <outputDir> [--narrate] [--tts elevenlabs|kokoro] [--voice <voiceId>] [--subtitles | --no-subtitles] [--karaoke] [--subtitle-theme dark|light|brand|bold|minimal] [--subtitle-bg <hex>] [--subtitle-bg-opacity <0-1>] [--subtitle-color <hex>] [--subtitle-font <name>] [--subtitle-size <px>] [--no-cache] [--no-gate] [--software] [--headed] [--cache-dir <dir>]
   avf screenshot <url> <out.png> [--target <name-or-json>] [--selector <css>] [--wait-for <css>] [--padding <ratio>] [--min-width <px>] [--min-height <px>] [--max-width-ratio <r>] [--full-page]
   avf surfaces --map <surface-map.json> --url <baseUrl> [--region <id>]... [--ready <selector>] [--query k=v]... [--json] [--out <report.json>]
   avf keynote <film.json> --lint
-  avf keynote <film.json> <outputDir> [--narrate] [--subtitles | --no-subtitles] [--subtitle-theme dark|light|brand|bold|minimal] [--preview] [--still <seconds>] [--stills a,b,c] [--software] [--cache-dir <dir>]
+  avf keynote <film.json> <outputDir> [--narrate] [--tts elevenlabs|kokoro] [--voice <voiceId>] [--subtitles | --no-subtitles] [--subtitle-theme dark|light|brand|bold|minimal] [--preview] [--still <seconds>] [--stills a,b,c] [--software] [--cache-dir <dir>]
   avf mcp`);
 }
 
@@ -76,6 +78,8 @@ async function main() {
     case 'record': {
       const flags = parseArgs(rest, new Set([
         'cache-dir',
+        'tts',
+        'voice',
         'subtitle-theme',
         'subtitle-bg',
         'subtitle-bg-opacity',
@@ -102,8 +106,18 @@ async function main() {
           ? true
           : undefined;
 
+      const ttsProviderFlag = flags.values.get('tts')?.[0];
+      const voiceFlag = flags.values.get('voice')?.[0];
+      const ttsOverrides = (ttsProviderFlag || voiceFlag)
+        ? {
+            ...(ttsProviderFlag ? { provider: resolveTtsProvider(ttsProviderFlag) } : {}),
+            ...(voiceFlag ? { voiceId: voiceFlag } : {}),
+          }
+        : undefined;
+
       const result = await runWalkthrough(path.resolve(scriptPath), path.resolve(outputDir), {
         narrate: flags.bools.has('narrate'),
+        tts: ttsOverrides,
         subtitles: subtitlesFlag,
         karaoke: flags.bools.has('karaoke'),
         subtitleTheme: Object.keys(themeOverrides).length > 0 ? (themeOverrides as any) : undefined,
@@ -144,17 +158,47 @@ async function main() {
     }
 
     case 'tts': {
-      const flags = parseArgs(rest, new Set(['cache-dir']));
+      const flags = parseArgs(rest, new Set(['cache-dir', 'tts', 'voice']));
       const [scriptPath, clipsDir] = flags.positional;
-      if (!scriptPath || !clipsDir) { console.error('Usage: avf tts <script.json> <clipsDir>'); process.exit(1); }
+      if (!scriptPath || !clipsDir) { console.error('Usage: avf tts <script.json> <clipsDir> [--tts elevenlabs|kokoro] [--voice <voiceId>]'); process.exit(1); }
       const raw = JSON.parse(fs.readFileSync(scriptPath, 'utf8'));
       const script = normalizeScript(raw);
+      const ttsProviderFlag = flags.values.get('tts')?.[0];
       const manifest = await generateNarration(script, path.resolve(clipsDir), {
+        provider: ttsProviderFlag ? resolveTtsProvider(ttsProviderFlag) : undefined,
+        voiceId: flags.values.get('voice')?.[0],
         cache: { dir: flags.values.get('cache-dir')?.[0] },
         log,
       });
       const total = manifest.clips.reduce((s, c) => s + c.duration, 0);
-      console.log(`Total narration: ${total.toFixed(1)}s across ${manifest.clips.filter(c => c.duration > 0).length} clips`);
+      console.log(`Total narration (${manifest.provider || 'elevenlabs'}, ${manifest.voiceId}): ${total.toFixed(1)}s across ${manifest.clips.filter(c => c.duration > 0).length} clips`);
+      break;
+    }
+
+    case 'setup-kokoro': {
+      const flags = parseArgs(rest, new Set(['dtype']));
+      const printCuratedVoices = () => {
+        for (const id of KOKORO_CURATED_VOICES) {
+          const meta = KOKORO_VOICE_NOTES[id];
+          console.log(`  ${id.padEnd(14)} ${(meta?.accent || '').padEnd(9)} ${meta?.style || ''}`);
+        }
+      };
+      if (flags.bools.has('voices')) {
+        console.log('Curated Kokoro-82M voices (28 English voices bundled in kokoro-js):');
+        printCuratedVoices();
+        break;
+      }
+      const dtype = (flags.values.get('dtype')?.[0] || DEFAULT_KOKORO_DTYPE) as KokoroDtype;
+      const info = await setupKokoro({ dtype, log });
+      console.log(`\nKokoro-82M is ready (offline, zero API keys).`);
+      console.log(`  model:  ${info.modelId} (${info.dtype})`);
+      console.log(`  load:   ${(info.loadMs / 1000).toFixed(2)}s`);
+      console.log(`  voices: ${info.voices.length} bundled`);
+      console.log(`\nRecommended voices:`);
+      printCuratedVoices();
+      console.log(`\nUse with keynote films or walkthroughs:`);
+      console.log(`  avf keynote film.json out/ --narrate --tts kokoro --voice am_michael --no-subtitles`);
+      console.log(`  or set "voice": { "provider": "kokoro", "voiceId": "am_michael" } in film.json`);
       break;
     }
 
@@ -272,10 +316,10 @@ async function main() {
     }
 
     case 'keynote': {
-      const flags = parseArgs(rest, new Set(['cache-dir', 'still', 'stills', 'subtitle-theme']));
+      const flags = parseArgs(rest, new Set(['cache-dir', 'still', 'stills', 'subtitle-theme', 'tts', 'voice']));
       const [filmPath, outputDir] = flags.positional;
       if (!filmPath || (!outputDir && !flags.bools.has('lint'))) {
-        console.error('Usage: avf keynote <film.json> <outputDir> [--narrate] [--subtitles | --no-subtitles] [--subtitle-theme dark|light|brand|bold|minimal] [--preview] [--still <seconds>] [--stills a,b,c] [--software] | keynote <film.json> --lint');
+        console.error('Usage: avf keynote <film.json> <outputDir> [--narrate] [--tts elevenlabs|kokoro] [--voice <voiceId>] [--subtitles | --no-subtitles] [--subtitle-theme dark|light|brand|bold|minimal] [--preview] [--still <seconds>] [--stills a,b,c] [--software] | keynote <film.json> --lint');
         process.exit(1);
       }
       if (flags.bools.has('lint')) {
@@ -290,8 +334,11 @@ async function main() {
         : flags.bools.has('subtitles')
           ? true
           : undefined;
+      const ttsProviderFlag = flags.values.get('tts')?.[0];
       const result = await renderKeynote(path.resolve(filmPath), path.resolve(outputDir), {
         narrate: flags.bools.has('narrate'),
+        ttsProvider: ttsProviderFlag ? resolveTtsProvider(ttsProviderFlag) : undefined,
+        voiceId: flags.values.get('voice')?.[0],
         subtitles: subtitlesFlag,
         subtitleTheme: flags.values.get('subtitle-theme')?.[0] as any,
         preview: flags.bools.has('preview'),
@@ -302,7 +349,7 @@ async function main() {
         log,
       });
       if (result.status === 'invalid') process.exit(1);
-      console.log(JSON.stringify({ output: result.output, sheet: result.sheet, captions: result.captions, duration: result.plan?.duration, stages: result.stages }, null, 2));
+      console.log(JSON.stringify({ output: result.output, sheet: result.sheet, captions: result.captions, srt: result.srt, duration: result.plan?.duration, stages: result.stages }, null, 2));
       break;
     }
 
@@ -329,8 +376,17 @@ async function main() {
       } catch (err) {
         checks.push({ name: 'playwright-chromium', ok: false, detail: err instanceof Error ? err.message : String(err) });
       }
+      const kokoroReady = await isKokoroAvailable();
+      checks.push({
+        name: 'kokoro-82m',
+        ok: kokoroReady,
+        optional: true,
+        detail: kokoroReady
+          ? 'installed (local offline TTS ready — run `npm run setup:kokoro` to pre-download weights)'
+          : 'not installed (`npm install kokoro-js` for local offline TTS)',
+      });
       for (const [envName, hint] of [
-        ['ELEVENLABS_API_KEY', 'optional — required for --narrate voice & keynote music'],
+        ['ELEVENLABS_API_KEY', 'optional — required for ElevenLabs voice & keynote music (or use `--tts kokoro` locally with no key)'],
         ['FAL_KEY', 'optional — required for Fal keynote video motion'],
         ['OPENROUTER_API_KEY', 'optional — required for OpenRouter budget keynote video tests'],
       ] as const) {

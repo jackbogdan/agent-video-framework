@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { chromium, type Browser } from 'playwright';
 import { ContentCache, hashObject } from '../cache.js';
-import { buildCues, buildVtt, detectEncoder, encoderArgs, renderCaptionOverlays, splitCaptionPhrases, type CaptionCue, type CaptionOverlayItem } from '../compositor.js';
+import { buildCues, buildSrt, buildVtt, detectEncoder, encoderArgs, renderCaptionOverlays, splitCaptionPhrases, type CaptionCue, type CaptionOverlayItem } from '../compositor.js';
 import type { SubtitlePreset, SubtitleThemeConfig } from '../schema.js';
 import { resolveFfmpeg, resolveFfprobe } from '../ffmpeg-path.js';
 import { remapTimingsToComposed, type Timeline } from '../timeline.js';
 import type { ActionTimingEntry } from '../driver.js';
-import type { NarrationManifest } from '../tts.js';
+import { resolveTtsProvider, type NarrationManifest, type TtsProvider } from '../tts.js';
+import { DEFAULT_KOKORO_VOICE } from '../kokoro.js';
 import { voiceLines, type VoicedLine } from './voice.js';
 import { parseScript, validateFilm, type Film, type FilmIssue, type PresenterPlate, type Rect, type Shot } from './film.js';
 import { actKey, flattenShots, frameAt, MACRO_BEAT, motionSamples, musicEnvelopeExpr, musicWindows, narrationLines, planContinuityIssues, planFilm, takeFromAlignment, type ActTake, type FilmPlan, type LayerState, type MediaFacts, type PlannedShot, type Telemetry } from './plan.js';
@@ -23,6 +24,8 @@ const DEFAULT_VOICE = 'P4DhdyNCB4Nl6MA0sL45';
 
 export interface KeynoteOptions {
   narrate?: boolean;
+  ttsProvider?: TtsProvider;
+  voiceId?: string;
   subtitles?: boolean;
   subtitleTheme?: SubtitlePreset | SubtitleThemeConfig;
   preview?: boolean;
@@ -39,6 +42,7 @@ export interface KeynoteResult {
   output?: string;
   sheet?: string;
   captions?: string;
+  srt?: string;
   plan?: FilmPlan;
   stages?: { narrateMs: number; framesMs: number; mixMs: number; totalMs: number };
 }
@@ -198,15 +202,22 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   const lines = narrationLines(film);
   if (opts.narrate && lines.length) {
     loadDotEnv(baseDir);
+    const provider = resolveTtsProvider(opts.ttsProvider || film.voice?.provider);
+    const voiceId = opts.voiceId
+      || film.voice?.voiceId
+      || (provider === 'kokoro'
+        ? process.env.AVF_KOKORO_VOICE || DEFAULT_KOKORO_VOICE
+        : process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE);
     voiced = await voiceLines(lines, clipsDir, {
-      voiceId: film.voice?.voiceId || process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE,
+      provider,
+      voiceId,
       modelId: film.voice?.modelId,
       settings: film.voice?.settings,
       cache: { dir: opts.cacheDir },
       log,
     });
     for (const v of voiced) if (v.duration > 0) clips.set(v.key, v.duration);
-    log(`  Voice: ${voiced.length} lines (${voiced.filter(v => v.cached).length} cached)`);
+    log(`  Voice (${provider}, ${voiceId}): ${voiced.length} lines (${voiced.filter(v => v.cached).length} cached)`);
   }
   const narrateMs = Date.now() - tN;
 
@@ -548,9 +559,12 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   }
 
   let captions: string | undefined;
+  let srt: string | undefined;
   if (cues.length) {
     captions = `${outBase}.vtt`;
+    srt = `${outBase}.srt`;
     fs.writeFileSync(captions, buildVtt(cues));
+    fs.writeFileSync(srt, buildSrt(cues));
   }
 
   const wantSubtitles = (opts.subtitles ?? Boolean(opts.narrate)) && cues.length > 0;
@@ -570,8 +584,8 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   const mixMs = Date.now() - tM;
 
   const stages = { narrateMs, framesMs, mixMs, totalMs: Date.now() - t0 };
-  fs.writeFileSync(path.join(outputDir, 'keynote-report.json'), JSON.stringify({ output, duration: plan.duration, issues, stages }, null, 2));
-  return { status: 'done', issues, output, sheet, captions, plan, stages };
+  fs.writeFileSync(path.join(outputDir, 'keynote-report.json'), JSON.stringify({ output, captions, srt, duration: plan.duration, issues, stages }, null, 2));
+  return { status: 'done', issues, output, sheet, captions, srt, plan, stages };
 }
 
 function buildScriptCues(film: Film, plan: FilmPlan): CaptionCue[] {

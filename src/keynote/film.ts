@@ -291,6 +291,7 @@ export interface Film {
     accentD?: string;
   };
   voice?: {
+    provider?: 'elevenlabs' | 'kokoro';
     voiceId?: string;
     modelId?: string;
     settings?: { stability?: number; similarity_boost?: number; style?: number; use_speaker_boost?: boolean; speed?: number };

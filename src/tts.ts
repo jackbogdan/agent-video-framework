@@ -5,8 +5,18 @@ import { promisify } from 'node:util';
 import { ContentCache, hashObject, type CacheOptions } from './cache.js';
 import type { NormalizedScript } from './schema.js';
 import { resolveFfprobe } from './ffmpeg-path.js';
+import { createKokoroFetcher, DEFAULT_KOKORO_VOICE, KOKORO_MODEL_ID } from './kokoro.js';
 
 const execFileAsync = promisify(execFile);
+
+export type TtsProvider = 'elevenlabs' | 'kokoro';
+
+export function resolveTtsProvider(explicit?: string): TtsProvider {
+  const raw = (explicit || process.env.AVF_TTS_PROVIDER || '').trim().toLowerCase();
+  if (!raw || raw === 'elevenlabs') return 'elevenlabs';
+  if (raw === 'kokoro' || raw === 'kokoro-82m') return 'kokoro';
+  throw new Error(`Unsupported TTS provider "${raw}". Expected "elevenlabs" or "kokoro".`);
+}
 
 export interface CharacterAlignment {
   characters: string[];
@@ -25,6 +35,7 @@ export interface NarrationClip {
 }
 
 export interface NarrationManifest {
+  provider?: TtsProvider;
   voiceId: string;
   modelId: string;
   segmentGap: number;
@@ -44,6 +55,7 @@ export interface TtsRequest {
   voiceId: string;
   modelId: string;
   outputFormat: string;
+  provider?: TtsProvider;
   previousText?: string;
   nextText?: string;
   voiceSettings?: VoiceSettings;
@@ -58,6 +70,7 @@ export interface TtsResult {
 export type TtsFetcher = (req: TtsRequest, apiKey: string) => Promise<TtsResult>;
 
 export interface GenerateNarrationOptions {
+  provider?: TtsProvider;
   apiKey?: string;
   voiceId?: string;
   modelId?: string;
@@ -77,6 +90,7 @@ export function clipCacheKey(req: TtsRequest): string {
     voiceId: req.voiceId,
     modelId: req.modelId,
     outputFormat: req.outputFormat,
+    ...(req.provider && req.provider !== 'elevenlabs' ? { provider: req.provider } : {}),
   };
   const context = req.previousText || req.nextText || req.voiceSettings
     ? { previousText: req.previousText || '', nextText: req.nextText || '', voiceSettings: req.voiceSettings || null }
@@ -179,11 +193,16 @@ export async function generateNarration(
 ): Promise<NarrationManifest> {
   const log = opts.log || (() => {});
   const config = script.narration || {};
-  const voiceId = opts.voiceId || config.voiceId || process.env.ELEVENLABS_VOICE_ID || '';
-  const modelId = opts.modelId || config.modelId || DEFAULT_MODEL;
+  const provider = resolveTtsProvider(opts.provider || config.provider);
+  const voiceId = provider === 'kokoro'
+    ? (opts.voiceId || config.voiceId || process.env.AVF_KOKORO_VOICE || DEFAULT_KOKORO_VOICE)
+    : (opts.voiceId || config.voiceId || process.env.ELEVENLABS_VOICE_ID || '');
+  const modelId = provider === 'kokoro'
+    ? (opts.modelId || config.modelId || KOKORO_MODEL_ID)
+    : (opts.modelId || config.modelId || DEFAULT_MODEL);
   const segmentGap = config.segmentGap ?? 0.8;
   const apiKey = opts.apiKey || process.env.ELEVENLABS_API_KEY || '';
-  const fetcher = opts.fetcher || elevenLabsFetcher;
+  const fetcher = opts.fetcher || (provider === 'kokoro' ? createKokoroFetcher({ log }) : elevenLabsFetcher);
   const cache = new ContentCache('tts', opts.cache);
 
   fs.mkdirSync(clipsDir, { recursive: true });
@@ -193,7 +212,8 @@ export async function generateNarration(
     throw new Error('No voice ID: set narration.voiceId in the script or ELEVENLABS_VOICE_ID in the environment.');
   }
 
-  const clips = await mapWithConcurrency(script.segments, opts.concurrency ?? 4, async (segment, i) => {
+  const concurrency = opts.concurrency ?? (provider === 'kokoro' ? 1 : 4);
+  const clips = await mapWithConcurrency(script.segments, concurrency, async (segment, i) => {
     const timing = (segment.timing === 'before' ? 'before' : 'during') as 'during' | 'before';
     const file = `seg_${i}.mp3`;
     const clipPath = path.join(clipsDir, file);
@@ -203,7 +223,7 @@ export async function generateNarration(
       return { index: i, text: '', duration: 0, file, timing } satisfies NarrationClip;
     }
 
-    const req: TtsRequest = { text, voiceId, modelId, outputFormat: DEFAULT_FORMAT };
+    const req: TtsRequest = { text, voiceId, modelId, outputFormat: DEFAULT_FORMAT, provider };
     const key = clipCacheKey(req);
 
     if (cache.has(key, '.mp3')) {
@@ -214,11 +234,11 @@ export async function generateNarration(
       return { index: i, text, duration, file, timing, alignment: meta?.alignment, cached: true } satisfies NarrationClip;
     }
 
-    if (!apiKey) {
-      throw new Error('ELEVENLABS_API_KEY is not set and the clip is not cached.');
+    if (provider === 'elevenlabs' && !apiKey) {
+      throw new Error('ELEVENLABS_API_KEY is not set and the clip is not cached (or use Kokoro-82M via AVF_TTS_PROVIDER=kokoro / provider: "kokoro").');
     }
 
-    log(`  [${i}] generating "${text.slice(0, 50)}"`);
+    log(`  [${i}] generating (${provider}) "${text.slice(0, 50)}"`);
     const result = await withRetry(() => fetcher(req, apiKey), opts.maxAttempts ?? 3, log);
 
     fs.writeFileSync(clipPath, result.audio);
@@ -229,7 +249,7 @@ export async function generateNarration(
     return { index: i, text, duration, file, timing, alignment: result.alignment } satisfies NarrationClip;
   });
 
-  const manifest: NarrationManifest = { voiceId, modelId, segmentGap, clips };
+  const manifest: NarrationManifest = { provider, voiceId, modelId, segmentGap, clips };
   fs.writeFileSync(path.join(clipsDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return manifest;
 }

@@ -33,8 +33,11 @@ npm install
 npm run build
 npx playwright install chromium
 
-# 2. Verify local prerequisites (ffmpeg, ffprobe, encoder, Playwright, optional keys)
+# 2. Verify local prerequisites (ffmpeg, ffprobe, encoder, Playwright, Kokoro, optional keys)
 npm run doctor
+
+# 2b. (Optional) Pre-download Kokoro-82M for offline local TTS (zero API keys)
+npm run setup:kokoro
 
 # 3. Run the unit test suite
 npm test
@@ -50,9 +53,9 @@ node dist/cli.js discover http://localhost:3000 --query "New"
 node dist/cli.js validate examples/walkthrough.example.json
 node dist/cli.js exec examples/walkthrough.example.json out/preflight
 
-# Record a walkthrough video (silent by default; add --narrate --subtitles for voiceover)
+# Record a walkthrough video (silent by default; add --narrate for voiceover)
 node dist/cli.js record examples/walkthrough.example.json out/walkthrough
-node dist/cli.js record examples/walkthrough.example.json out/walkthrough --narrate --subtitles
+node dist/cli.js record examples/walkthrough.example.json out/walkthrough --narrate --tts kokoro --no-subtitles
 
 # Capture a framed product screenshot
 node dist/cli.js screenshot http://localhost:3000 out/hero-card.png \
@@ -62,8 +65,19 @@ node dist/cli.js screenshot http://localhost:3000 out/hero-card.png \
 node dist/cli.js keynote examples/keynote-film.example.json --lint
 node dist/cli.js keynote examples/keynote-film.example.json out/keynote --still 2
 node dist/cli.js keynote examples/keynote-film.example.json out/keynote --preview
-node dist/cli.js keynote examples/keynote-film.example.json out/keynote --narrate
+node dist/cli.js keynote examples/keynote-film.example.json out/keynote --narrate --tts kokoro --voice am_michael --no-subtitles
 ```
+
+### Local Offline Voiceover with Kokoro-82M (Zero API Keys)
+
+`agent-video-framework` ships with [`kokoro-js`](https://www.npmjs.com/package/kokoro-js) so you can synthesize natural 24kHz narration locally without an ElevenLabs account or Python setup:
+
+```bash
+npm run setup:kokoro          # one-time download of ~92MB q8 ONNX weights
+npm run avf -- setup-kokoro --voices   # list curated voices (28 English voices bundled)
+```
+
+Use it via CLI (`--tts kokoro --voice am_michael`), environment variable (`AVF_TTS_PROVIDER=kokoro`), or in `film.json` / walkthrough scripts (`"voice": { "provider": "kokoro", "voiceId": "am_michael" }`). Passing `--no-subtitles` keeps the video footage clean while still emitting synced `.srt` and `.vtt` caption sidecar files.
 
 ---
 
@@ -136,12 +150,14 @@ Copy `.env.example` to `.env` (never commit `.env`):
 
 | Variable | Required? | Used for |
 |----------|-----------|----------|
-| `ELEVENLABS_API_KEY` | Optional | Walkthrough TTS (`--narrate`), keynote voice, keynote music |
+| `AVF_TTS_PROVIDER` | Optional | Default TTS engine: `elevenlabs` (default) or `kokoro` (local offline Kokoro-82M) |
+| `AVF_KOKORO_VOICE` | Optional | Default Kokoro-82M voice ID (default `af_heart`; e.g. `am_michael`, `bm_george`, `af_bella`) |
+| `AVF_KOKORO_DTYPE` | Optional | Kokoro-82M ONNX quantization: `q8` (default, ~92MB), `fp16`, `fp32`, `q4`, `q4f16` |
+| `ELEVENLABS_API_KEY` | Optional | ElevenLabs TTS (`--narrate --tts elevenlabs`) and keynote music |
 | `FAL_KEY` | Optional | Keynote generated video motion (`fal-motion.py`) |
 | `OPENROUTER_API_KEY` | Optional | Budget keynote video testing (`openrouter-video.py`) |
 | `AVF_CACHE_DIR` | Optional | Override cache root (default `~/.cache/agent-video-framework`) |
 | `AVF_CONFIG_DIR` | Optional | Override config/spend-ledger dir (default `~/.config/agent-video-framework`) |
 | `DEMO_ENGINE_FFMPEG` / `DEMO_ENGINE_FFPROBE` | Optional | Override `ffmpeg` / `ffprobe` binary paths |
 
-Silent walkthrough recordings, headless preflight validation, framed product screenshots, and
-silent keynote previews/stills require **zero API keys**.
+Silent walkthrough recordings, headless preflight validation, framed product screenshots, silent keynote previews/stills, and **local Kokoro-82M narrated films** require **zero API keys**.

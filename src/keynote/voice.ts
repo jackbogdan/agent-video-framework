@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ContentCache, type CacheOptions } from '../cache.js';
-import { clipCacheKey, elevenLabsFetcher, probeDuration, withRetry, type CharacterAlignment, type TtsFetcher, type TtsRequest, type VoiceSettings } from '../tts.js';
+import { createKokoroFetcher, DEFAULT_KOKORO_VOICE, KOKORO_MODEL_ID } from '../kokoro.js';
+import { clipCacheKey, elevenLabsFetcher, probeDuration, resolveTtsProvider, withRetry, type CharacterAlignment, type TtsFetcher, type TtsProvider, type TtsRequest, type VoiceSettings } from '../tts.js';
 import type { NarrationLine } from './plan.js';
 
 export const PRESENTER_MODEL = 'eleven_v4';
@@ -23,7 +24,8 @@ export interface VoicedLine {
 }
 
 export interface VoiceOptions {
-  voiceId: string;
+  provider?: TtsProvider;
+  voiceId?: string;
   modelId?: string;
   settings?: VoiceSettings;
   apiKey?: string;
@@ -36,7 +38,14 @@ export interface VoiceOptions {
 export async function voiceLines(lines: NarrationLine[], outDir: string, opts: VoiceOptions): Promise<VoicedLine[]> {
   const log = opts.log || (() => {});
   const cache = new ContentCache('tts', opts.cache);
-  const fetcher = opts.fetcher || elevenLabsFetcher;
+  const provider = resolveTtsProvider(opts.provider);
+  const voiceId = provider === 'kokoro'
+    ? (opts.voiceId || process.env.AVF_KOKORO_VOICE || DEFAULT_KOKORO_VOICE)
+    : (opts.voiceId || '');
+  const modelId = provider === 'kokoro'
+    ? (opts.modelId && opts.modelId.includes('Kokoro') ? opts.modelId : KOKORO_MODEL_ID)
+    : (opts.modelId || PRESENTER_MODEL);
+  const fetcher = opts.fetcher || (provider === 'kokoro' ? createKokoroFetcher({ log }) : elevenLabsFetcher);
   const apiKey = opts.apiKey || process.env.ELEVENLABS_API_KEY || '';
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -48,12 +57,19 @@ export async function voiceLines(lines: NarrationLine[], outDir: string, opts: V
       const line = lines[i];
       const req: TtsRequest = {
         text: line.text,
-        voiceId: opts.voiceId,
-        modelId: opts.modelId || PRESENTER_MODEL,
+        voiceId,
+        modelId,
         outputFormat: 'mp3_44100_128',
-        previousText: lines[i - 1]?.text,
-        nextText: lines[i + 1]?.text,
-        voiceSettings: opts.settings || PRESENTER_SETTINGS,
+        provider,
+        ...(provider === 'elevenlabs'
+          ? {
+              previousText: lines[i - 1]?.text,
+              nextText: lines[i + 1]?.text,
+              voiceSettings: opts.settings || PRESENTER_SETTINGS,
+            }
+          : {
+              ...(opts.settings?.speed != null ? { voiceSettings: { speed: opts.settings.speed } } : {}),
+            }),
       };
       const key = clipCacheKey(req);
       const file = `line_${line.key.replace(':', '_')}.mp3`;
@@ -64,9 +80,11 @@ export async function voiceLines(lines: NarrationLine[], outDir: string, opts: V
         out[i] = { key: line.key, text: line.text, file, duration: meta?.duration ?? (await probeDuration(dest)) ?? 0, alignment: meta?.alignment, cached: true };
         continue;
       }
-      if (!apiKey) throw new Error('ELEVENLABS_API_KEY is not set and the line is not cached.');
-      log(`  voicing "${line.text.slice(0, 60)}"`);
-      const result = await withRetry(() => fetcher(req, apiKey), 6, log);
+      if (provider === 'elevenlabs' && !apiKey) {
+        throw new Error('ELEVENLABS_API_KEY is not set and the line is not cached (or switch to local Kokoro-82M via provider: "kokoro" / --tts kokoro).');
+      }
+      log(`  voicing (${provider}:${voiceId}) "${line.text.slice(0, 60)}"`);
+      const result = await withRetry(() => fetcher(req, apiKey), provider === 'kokoro' ? 2 : 6, log);
       fs.writeFileSync(dest, result.audio);
       const duration = (await probeDuration(dest)) ?? result.duration;
       cache.put(key, result.audio, '.mp3');
@@ -74,6 +92,7 @@ export async function voiceLines(lines: NarrationLine[], outDir: string, opts: V
       out[i] = { key: line.key, text: line.text, file, duration, alignment: result.alignment, cached: false };
     }
   };
-  await Promise.all(Array.from({ length: Math.min(opts.concurrency ?? 2, lines.length) }, worker));
+  const concurrency = opts.concurrency ?? (provider === 'kokoro' ? 1 : 2);
+  await Promise.all(Array.from({ length: Math.min(concurrency, lines.length) }, worker));
   return out;
 }
