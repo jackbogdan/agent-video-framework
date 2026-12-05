@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { ContentCache, hashObject, type CacheOptions } from './cache.js';
 import type { NormalizedScript } from './schema.js';
 import { resolveFfprobe } from './ffmpeg-path.js';
-import { createKokoroFetcher, DEFAULT_KOKORO_VOICE, KOKORO_MODEL_ID } from './kokoro.js';
+import { createKokoroFetcher, DEFAULT_KOKORO_DTYPE, DEFAULT_KOKORO_VOICE, KOKORO_MODEL_ID, resolveKokoroDtype } from './kokoro.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -56,6 +56,7 @@ export interface TtsRequest {
   modelId: string;
   outputFormat: string;
   provider?: TtsProvider;
+  dtype?: string;
   previousText?: string;
   nextText?: string;
   voiceSettings?: VoiceSettings;
@@ -91,6 +92,7 @@ export function clipCacheKey(req: TtsRequest): string {
     modelId: req.modelId,
     outputFormat: req.outputFormat,
     ...(req.provider && req.provider !== 'elevenlabs' ? { provider: req.provider } : {}),
+    ...(req.provider === 'kokoro' && req.dtype && req.dtype !== DEFAULT_KOKORO_DTYPE ? { dtype: req.dtype } : {}),
   };
   const context = req.previousText || req.nextText || req.voiceSettings
     ? { previousText: req.previousText || '', nextText: req.nextText || '', voiceSettings: req.voiceSettings || null }
@@ -201,8 +203,9 @@ export async function generateNarration(
     ? (opts.modelId || config.modelId || KOKORO_MODEL_ID)
     : (opts.modelId || config.modelId || DEFAULT_MODEL);
   const segmentGap = config.segmentGap ?? 0.8;
+  const dtype = provider === 'kokoro' ? resolveKokoroDtype() : undefined;
   const apiKey = opts.apiKey || process.env.ELEVENLABS_API_KEY || '';
-  const fetcher = opts.fetcher || (provider === 'kokoro' ? createKokoroFetcher({ log }) : elevenLabsFetcher);
+  const fetcher = opts.fetcher || (provider === 'kokoro' ? createKokoroFetcher({ dtype, log }) : elevenLabsFetcher);
   const cache = new ContentCache('tts', opts.cache);
 
   fs.mkdirSync(clipsDir, { recursive: true });
@@ -223,7 +226,14 @@ export async function generateNarration(
       return { index: i, text: '', duration: 0, file, timing } satisfies NarrationClip;
     }
 
-    const req: TtsRequest = { text, voiceId, modelId, outputFormat: DEFAULT_FORMAT, provider };
+    const req: TtsRequest = {
+      text,
+      voiceId,
+      modelId,
+      outputFormat: DEFAULT_FORMAT,
+      provider,
+      ...(dtype ? { dtype } : {}),
+    };
     const key = clipCacheKey(req);
 
     if (cache.has(key, '.mp3')) {

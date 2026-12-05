@@ -25,6 +25,12 @@ export const KOKORO_CURATED_VOICES = [
 
 export type KokoroDtype = 'fp32' | 'fp16' | 'q8' | 'q4' | 'q4f16';
 
+export function resolveKokoroDtype(explicit?: string): KokoroDtype {
+  const raw = (explicit || process.env.AVF_KOKORO_DTYPE || DEFAULT_KOKORO_DTYPE).trim().toLowerCase();
+  if (raw === 'fp32' || raw === 'fp16' || raw === 'q8' || raw === 'q4' || raw === 'q4f16') return raw;
+  throw new Error(`Unsupported Kokoro dtype "${raw}". Expected fp32, fp16, q8, q4, or q4f16.`);
+}
+
 export const KOKORO_VOICE_NOTES: Record<string, { accent: string; style: string }> = {
   af_heart: { accent: 'US (F)', style: 'Warm, expressive keynote narrator (default)' },
   af_bella: { accent: 'US (F)', style: 'Clear, upbeat product storyteller' },
@@ -226,7 +232,7 @@ async function encodePcmToMp3(samples: Float32Array, sampleRate: number): Promis
 
 async function loadKokoro(opts: KokoroOptions = {}): Promise<KokoroInstance> {
   const modelId = opts.modelId || KOKORO_MODEL_ID;
-  const dtype = (opts.dtype || (process.env.AVF_KOKORO_DTYPE as KokoroDtype | undefined) || DEFAULT_KOKORO_DTYPE) as KokoroDtype;
+  const dtype = resolveKokoroDtype(opts.dtype);
   const device = opts.device || 'cpu';
   const cacheKey = `${modelId}|${dtype}|${device}`;
   let pending = instanceCache.get(cacheKey);
@@ -243,7 +249,8 @@ async function loadKokoro(opts: KokoroOptions = {}): Promise<KokoroInstance> {
       if (!mod.KokoroTTS) {
         throw new Error('kokoro-js module did not export KokoroTTS');
       }
-      opts.log?.(`  Loading Kokoro-82M (${dtype}) — first run downloads & caches model weights (~92MB)...`);
+      const sizeHint = dtype === 'fp32' ? '~326MB' : dtype === 'fp16' ? '~163MB' : '~92MB';
+      opts.log?.(`  Loading Kokoro-82M (${dtype}) — first run downloads & caches model weights (${sizeHint})...`);
       return mod.KokoroTTS.from_pretrained(modelId, { dtype, device });
     })();
     instanceCache.set(cacheKey, pending);
@@ -277,7 +284,8 @@ export async function setupKokoro(opts: KokoroOptions = {}): Promise<KokoroSetup
 export function createKokoroFetcher(opts: KokoroOptions = {}): TtsFetcher {
   return async (req: TtsRequest): Promise<TtsResult> => {
     const modelId = req.modelId && req.modelId.includes('Kokoro') ? req.modelId : (opts.modelId || KOKORO_MODEL_ID);
-    const tts = await loadKokoro({ ...opts, modelId });
+    const dtype = resolveKokoroDtype(req.dtype || opts.dtype);
+    const tts = await loadKokoro({ ...opts, modelId, dtype });
     const availableVoices = Object.keys(tts.voices || {});
     const requestedVoice = req.voiceId || DEFAULT_KOKORO_VOICE;
     const voice = availableVoices.length === 0 || availableVoices.includes(requestedVoice)

@@ -294,6 +294,7 @@ export interface Film {
     provider?: 'elevenlabs' | 'kokoro';
     voiceId?: string;
     modelId?: string;
+    dtype?: 'fp32' | 'fp16' | 'q8' | 'q4' | 'q4f16';
     settings?: { stability?: number; similarity_boost?: number; style?: number; use_speaker_boost?: boolean; speed?: number };
   };
   music?: {

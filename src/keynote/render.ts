@@ -212,6 +212,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       provider,
       voiceId,
       modelId: film.voice?.modelId,
+      dtype: film.voice?.dtype,
       settings: film.voice?.settings,
       cache: { dir: opts.cacheDir },
       log,

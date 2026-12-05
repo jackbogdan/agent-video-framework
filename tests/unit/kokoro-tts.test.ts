@@ -117,10 +117,12 @@ describe('resolveTtsProvider & cache keys', () => {
     expect(() => resolveTtsProvider('unknown-tts')).toThrow(/Unsupported TTS provider/);
   });
 
-  it('preserves existing elevenlabs cache keys while isolating kokoro keys', () => {
+  it('preserves existing elevenlabs cache keys while isolating kokoro keys and dtypes', () => {
     const base = { text: 'Hello', voiceId: 'v1', modelId: 'm1', outputFormat: 'mp3' };
     expect(clipCacheKey(base)).toBe(clipCacheKey({ ...base, provider: 'elevenlabs' }));
     expect(clipCacheKey(base)).not.toBe(clipCacheKey({ ...base, provider: 'kokoro' }));
+    expect(clipCacheKey({ ...base, provider: 'kokoro' })).toBe(clipCacheKey({ ...base, provider: 'kokoro', dtype: 'q8' }));
+    expect(clipCacheKey({ ...base, provider: 'kokoro', dtype: 'q8' })).not.toBe(clipCacheKey({ ...base, provider: 'kokoro', dtype: 'fp32' }));
   });
 });
 

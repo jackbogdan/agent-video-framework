@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ContentCache, type CacheOptions } from '../cache.js';
-import { createKokoroFetcher, DEFAULT_KOKORO_VOICE, KOKORO_MODEL_ID } from '../kokoro.js';
+import { createKokoroFetcher, DEFAULT_KOKORO_VOICE, KOKORO_MODEL_ID, resolveKokoroDtype, type KokoroDtype } from '../kokoro.js';
 import { clipCacheKey, elevenLabsFetcher, probeDuration, resolveTtsProvider, withRetry, type CharacterAlignment, type TtsFetcher, type TtsProvider, type TtsRequest, type VoiceSettings } from '../tts.js';
 import type { NarrationLine } from './plan.js';
 
@@ -27,6 +27,7 @@ export interface VoiceOptions {
   provider?: TtsProvider;
   voiceId?: string;
   modelId?: string;
+  dtype?: KokoroDtype;
   settings?: VoiceSettings;
   apiKey?: string;
   fetcher?: TtsFetcher;
@@ -45,7 +46,8 @@ export async function voiceLines(lines: NarrationLine[], outDir: string, opts: V
   const modelId = provider === 'kokoro'
     ? (opts.modelId && opts.modelId.includes('Kokoro') ? opts.modelId : KOKORO_MODEL_ID)
     : (opts.modelId || PRESENTER_MODEL);
-  const fetcher = opts.fetcher || (provider === 'kokoro' ? createKokoroFetcher({ log }) : elevenLabsFetcher);
+  const dtype = provider === 'kokoro' ? resolveKokoroDtype(opts.dtype) : undefined;
+  const fetcher = opts.fetcher || (provider === 'kokoro' ? createKokoroFetcher({ dtype, log }) : elevenLabsFetcher);
   const apiKey = opts.apiKey || process.env.ELEVENLABS_API_KEY || '';
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -61,6 +63,7 @@ export async function voiceLines(lines: NarrationLine[], outDir: string, opts: V
         modelId,
         outputFormat: 'mp3_44100_128',
         provider,
+        ...(dtype ? { dtype } : {}),
         ...(provider === 'elevenlabs'
           ? {
               previousText: lines[i - 1]?.text,
