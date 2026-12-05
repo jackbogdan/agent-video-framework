@@ -26,7 +26,8 @@ const execFileAsync = promisify(execFile);
 type Page = any;
 type Locator = any;
 
-const RECORDER_VERSION = 13;
+const RECORDER_VERSION = 14;
+export const RECORDING_FPS = 60;
 
 export function buildFfconcatManifest(
   frames: Array<{ file: string; t: number }>,
@@ -43,7 +44,7 @@ export function buildFfconcatManifest(
     const cur = frames[i];
     const targetEnd = i + 1 < frames.length
       ? frames[i + 1].t
-      : Math.max(endTime, emitted + 1 / 30);
+      : Math.max(endTime, emitted + 1 / RECORDING_FPS);
     const dur = targetEnd - emitted;
     if (dur < 0.001) continue;
     const escaped = cur.file.replace(/'/g, "'\\''");
@@ -218,6 +219,17 @@ async function runPostAssert(page: Page, action: Action, where: string, log: (l:
   throw new Error(`postAssert failed at ${where}: ${detail}`);
 }
 
+interface LockstepTools {
+  fps: number;
+  framesDir: string;
+  captureBuffer: () => Promise<Buffer>;
+  allocFramePath: (dt: number) => string;
+}
+
+interface CaptureController {
+  runLockstep: <T>(fn: (tools: LockstepTools) => Promise<T>) => Promise<T>;
+}
+
 interface ExecContext {
   page: Page;
   segmentIndex: number;
@@ -229,6 +241,7 @@ interface ExecContext {
   checkpointDir: string;
   targetUrl: (url: string) => string;
   log: (line: string) => void;
+  capture?: CaptureController;
 }
 
 const INTERACTION_TYPES = new Set(['click', 'scroll', 'navigate', 'keyPress', 'type']);
@@ -282,6 +295,42 @@ export function planScrollSteps(
   return { durationSeconds: dur, steps };
 }
 
+export interface LockstepScrollFrame {
+  index: number;
+  offset: number;
+  subOffsets: number[];
+}
+
+export function planLockstepScrollFrames(
+  totalDelta: number,
+  durationSeconds?: number,
+  fps = RECORDING_FPS,
+): { durationSeconds: number; fps: number; frames: LockstepScrollFrame[] } {
+  const target = Math.round(totalDelta);
+  if (target === 0) return { durationSeconds: 0, fps, frames: [] };
+  const dur = Math.max(0.15, durationSeconds ?? defaultScrollDuration(target));
+  const totalFrames = Math.max(12, Math.round(dur * fps));
+  const frames: LockstepScrollFrame[] = [];
+  let prev = 0;
+  const shutterHalf = 0.24 / totalFrames;
+  for (let i = 1; i <= totalFrames; i++) {
+    const p = i / totalFrames;
+    const offset = i === totalFrames ? target : target * smoothScrollEase(p);
+    const pxPerFrame = Math.abs(offset - prev);
+    prev = offset;
+    const isLast = i === totalFrames;
+    const subOffsets = !isLast && pxPerFrame >= 5.5
+      ? [
+          target * smoothScrollEase(Math.max(0, p - shutterHalf)),
+          offset,
+          target * smoothScrollEase(Math.min(1, p + shutterHalf)),
+        ]
+      : [offset];
+    frames.push({ index: i - 1, offset, subOffsets });
+  }
+  return { durationSeconds: totalFrames / fps, fps, frames };
+}
+
 async function ensureScrollPointer(page: Page, point?: { x: number; y: number }): Promise<void> {
   if (point) {
     await page.mouse.move(point.x, point.y);
@@ -297,14 +346,155 @@ async function ensureScrollPointer(page: Page, point?: { x: number; y: number })
   }
 }
 
+async function waitPaintedFrame(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  })).catch(() => {});
+}
+
+async function blendTriplets(blurDir: string, outputs: string[]): Promise<void> {
+  if (outputs.length === 0) return;
+  try {
+    const ffmpeg = await resolveFfmpeg();
+    await execFileAsync(ffmpeg, [
+      '-y', '-hide_banner', '-loglevel', 'error',
+      '-f', 'image2', '-i', path.join(blurDir, 'in_%05d.jpg'),
+      '-vf', "tmix=frames=3:weights='1 2 1',select='not(mod(n+1\\,3))'",
+      '-vsync', '0', '-q:v', '2',
+      path.join(blurDir, 'out_%05d.jpg'),
+    ], { maxBuffer: 16 * 1024 * 1024 });
+    for (let i = 0; i < outputs.length; i++) {
+      const blended = path.join(blurDir, `out_${String(i + 1).padStart(5, '0')}.jpg`);
+      if (fs.existsSync(blended)) {
+        fs.renameSync(blended, outputs[i]);
+      } else {
+        const mid = path.join(blurDir, `in_${String(i * 3 + 2).padStart(5, '0')}.jpg`);
+        if (fs.existsSync(mid)) fs.renameSync(mid, outputs[i]);
+      }
+    }
+  } catch {
+    for (let i = 0; i < outputs.length; i++) {
+      const mid = path.join(blurDir, `in_${String(i * 3 + 2).padStart(5, '0')}.jpg`);
+      if (fs.existsSync(mid)) fs.renameSync(mid, outputs[i]);
+    }
+  } finally {
+    fs.rmSync(blurDir, { recursive: true, force: true });
+  }
+}
+
 async function smoothScrollBy(
   page: Page,
   deltaY: number,
   durationSeconds?: number,
   point?: { x: number; y: number },
+  capture?: CaptureController,
 ): Promise<void> {
   const target = Math.round(deltaY);
   if (target === 0) return;
+
+  // When recording with a CaptureController, drive scroll in lock-step at exact 60fps
+  // with 160° optical shutter blur on high-velocity frames so scrolling is zero-judder.
+  if (capture) {
+    const plan = planLockstepScrollFrames(target, durationSeconds, RECORDING_FPS);
+    if (plan.frames.length === 0) return;
+    await ensureScrollPointer(page, point);
+
+    // Resolve inner scrollable container (if any) once before stepping
+    const scrollTargetHandle = point
+      ? await page.evaluateHandle(({ x, y }: { x: number; y: number }) => {
+          let node = document.elementFromPoint(x, y) as HTMLElement | null;
+          while (node && node !== document.body && node !== document.documentElement) {
+            const oy = window.getComputedStyle(node).overflowY;
+            if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && node.scrollHeight > node.clientHeight + 4) {
+              return node;
+            }
+            node = node.parentElement;
+          }
+          return null;
+        }, point).catch(() => null)
+      : null;
+
+    const hasInnerContainer = scrollTargetHandle
+      ? await scrollTargetHandle.evaluate((el: HTMLElement | null) => Boolean(el)).catch(() => false)
+      : false;
+    const startScrollPos: number = hasInnerContainer
+      ? await scrollTargetHandle.evaluate((el: HTMLElement) => el.scrollTop).catch(() => 0)
+      : await page.evaluate(() => window.scrollY).catch(() => 0);
+
+    let useWheelFallback = false;
+    let wheelApplied = 0;
+    let checkedMovement = false;
+
+    const applyOffset = async (offset: number) => {
+      if (useWheelFallback) {
+        const delta = offset - wheelApplied;
+        if (Math.abs(delta) >= 0.5) {
+          await page.mouse.wheel(0, delta);
+          wheelApplied = offset;
+        }
+        await waitPaintedFrame(page);
+        return;
+      }
+      if (hasInnerContainer && scrollTargetHandle) {
+        await scrollTargetHandle.evaluate((el: HTMLElement, top: number) => {
+          el.scrollTop = top;
+        }, startScrollPos + offset);
+      } else {
+        await page.evaluate((top: number) => {
+          window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+        }, startScrollPos + offset);
+      }
+      await waitPaintedFrame(page);
+      if (!checkedMovement && Math.abs(offset) >= 4) {
+        checkedMovement = true;
+        const curPos: number = hasInnerContainer && scrollTargetHandle
+          ? await scrollTargetHandle.evaluate((el: HTMLElement) => el.scrollTop).catch(() => startScrollPos)
+          : await page.evaluate(() => window.scrollY).catch(() => startScrollPos);
+        if (Math.abs(curPos - startScrollPos) < 0.5) {
+          useWheelFallback = true;
+          await page.mouse.wheel(0, offset);
+          wheelApplied = offset;
+          await waitPaintedFrame(page);
+        }
+      }
+    };
+
+    try {
+      await capture.runLockstep(async (tools) => {
+        const dt = 1 / tools.fps;
+        const blurDir = path.join(tools.framesDir, `.blur-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+        let blurInputIdx = 0;
+        const blurOutputs: string[] = [];
+
+        for (const frame of plan.frames) {
+          const outFile = tools.allocFramePath(dt);
+          if (frame.subOffsets.length === 3 && !useWheelFallback) {
+            if (blurOutputs.length === 0) fs.mkdirSync(blurDir, { recursive: true });
+            blurOutputs.push(outFile);
+            for (const subOffset of frame.subOffsets) {
+              await applyOffset(subOffset);
+              const buf = await tools.captureBuffer();
+              fs.writeFileSync(path.join(blurDir, `in_${String(++blurInputIdx).padStart(5, '0')}.jpg`), buf);
+            }
+          } else {
+            await applyOffset(frame.offset);
+            const buf = await tools.captureBuffer();
+            fs.writeFileSync(outFile, buf);
+          }
+        }
+        // Ensure final landing position is exact
+        await applyOffset(target);
+        if (blurOutputs.length > 0) {
+          await blendTriplets(blurDir, blurOutputs);
+        }
+      });
+    } finally {
+      await scrollTargetHandle?.dispose?.().catch(() => {});
+    }
+    return;
+  }
+
+  // Fallback for headless/non-recording runs (wall-clock eased wheel steps)
   const dur = Math.max(0.15, durationSeconds ?? defaultScrollDuration(target));
   const durationMs = dur * 1000;
   await ensureScrollPointer(page, point);
@@ -338,6 +528,7 @@ async function smoothScrollIntoView(
   page: Page,
   loc: Locator,
   durationSeconds?: number,
+  capture?: CaptureController,
 ): Promise<boolean> {
   try {
     const info: ScrollInspect = await loc.evaluate((el: Element) => {
@@ -403,7 +594,7 @@ async function smoothScrollIntoView(
     });
 
     if (!info.alreadyVisible && Math.abs(info.deltaY) >= 4) {
-      await smoothScrollBy(page, info.deltaY, durationSeconds, info.pointer);
+      await smoothScrollBy(page, info.deltaY, durationSeconds, info.pointer, capture);
       // Verify the element actually entered the viewport; fall back only if a custom container blocked wheel events
       const stillOffscreen: boolean = await loc.evaluate((el: Element) => {
         const r = el.getBoundingClientRect();
@@ -491,7 +682,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
       if (!loc) break;
       let point: { x: number; y: number } | null = null;
       try {
-        const didScroll = await smoothScrollIntoView(page, loc);
+        const didScroll = await smoothScrollIntoView(page, loc, undefined, ctx.capture);
         if (didScroll) await page.waitForTimeout(140);
         const box = await loc.boundingBox();
         if (box) {
@@ -534,7 +725,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
         log(`  [${ctx.segmentIndex}.${actionIndex}] scroll -> ${targetDescription(action.target)}`);
         try {
           const loc = await resolveSelector(ctx, action, actionIndex);
-          if (loc) await smoothScrollIntoView(page, loc, action.duration);
+          if (loc) await smoothScrollIntoView(page, loc, action.duration, ctx.capture);
         } catch (error: any) {
           if (!actionIsOptional(action)) {
             throw new ActionAbortError(`scroll target not found: ${error.message}`, ctx.segmentIndex, actionIndex);
@@ -544,7 +735,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
       } else {
         const deltaY = action.deltaY ?? 300;
         log(`  [${ctx.segmentIndex}.${actionIndex}] scroll deltaY=${deltaY}`);
-        await smoothScrollBy(page, deltaY, action.duration);
+        await smoothScrollBy(page, deltaY, action.duration, undefined, ctx.capture);
       }
       await settle(page, { maxMs: 1000 });
       await runPostAssert(page, action, where, log);
@@ -557,7 +748,7 @@ async function executeAction(ctx: ExecContext, action: Action, actionIndex: numb
         const loc = await resolveSelector(ctx, action, actionIndex);
         if (!loc) break;
         try {
-          const didScroll = await smoothScrollIntoView(page, loc);
+          const didScroll = await smoothScrollIntoView(page, loc, undefined, ctx.capture);
           if (didScroll) await page.waitForTimeout(140);
           const box = await loc.boundingBox();
           if (box) {
@@ -786,44 +977,106 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
       await settle(page);
     }
 
-    // Capture crisp 2x Retina frames via CDP (--force-device-scale-factor=2) with zero layout mutation
+    // Capture crisp 2x Retina frames via CDP (--force-device-scale-factor=2) with zero layout mutation.
+    // During scrolls, pause the live capture loop and capture exact 60fps lock-step frames on a virtual clock.
     const framesDir = path.join(outDir, '.retina-frames');
     fs.rmSync(framesDir, { recursive: true, force: true });
     fs.mkdirSync(framesDir, { recursive: true });
     const cdp = await context.newCDPSession(page);
     const capturedFrames: Array<{ file: string; t: number }> = [];
     const recordingStart = Date.now();
-    const now = () => (Date.now() - recordingStart) / 1000;
+    let clockOffsetMs = 0;
+    let virtualNowSec: number | null = null;
+    const wallNowSec = () => (Date.now() - recordingStart + clockOffsetMs) / 1000;
+    const now = () => (virtualNowSec != null ? virtualNowSec : wallNowSec());
     let capturing = true;
+    let paused = false;
+    let resumeWaiters: Array<() => void> = [];
+    let inFlightCapture: Promise<void> = Promise.resolve();
     let frameIdx = 0;
+
+    const captureScreenshotBuffer = async (): Promise<Buffer> => {
+      const r = await cdp.send('Page.captureScreenshot', {
+        format: 'jpeg',
+        quality: 92,
+        optimizeForSpeed: true,
+        fromSurface: true,
+      });
+      return Buffer.from(r.data, 'base64');
+    };
+
+    const wakeCaptureLoop = () => {
+      const waiters = resumeWaiters;
+      resumeWaiters = [];
+      for (const resolve of waiters) resolve();
+    };
+
+    const captureController: CaptureController = {
+      async runLockstep<T>(fn: (tools: LockstepTools) => Promise<T>): Promise<T> {
+        paused = true;
+        await inFlightCapture;
+        const wallPauseStart = Date.now();
+        const lastT = capturedFrames.length > 0 ? capturedFrames[capturedFrames.length - 1].t : 0;
+        const vtStart = Math.max(wallNowSec(), lastT + 0.001);
+        let vt = vtStart;
+        virtualNowSec = vt;
+        try {
+          return await fn({
+            fps: RECORDING_FPS,
+            framesDir,
+            captureBuffer: captureScreenshotBuffer,
+            allocFramePath: (dt: number) => {
+              const file = path.join(framesDir, `f_${String(frameIdx++).padStart(5, '0')}.jpg`);
+              capturedFrames.push({ file, t: vt });
+              vt += dt;
+              virtualNowSec = vt;
+              return file;
+            },
+          });
+        } finally {
+          const wallElapsedMs = Date.now() - wallPauseStart;
+          const virtualElapsedMs = (vt - vtStart) * 1000;
+          clockOffsetMs += virtualElapsedMs - wallElapsedMs;
+          virtualNowSec = null;
+          paused = false;
+          wakeCaptureLoop();
+        }
+      },
+    };
 
     let recordingEnd = 0;
     const captureLoop = (async () => {
       while (capturing) {
-        const tBefore = now();
-        try {
-          const r = await cdp.send('Page.captureScreenshot', {
-            format: 'jpeg',
-            quality: 92,
-            optimizeForSpeed: true,
-            fromSurface: true,
-          });
-          const tAfter = now();
-          const file = path.join(framesDir, `f_${String(frameIdx++).padStart(5, '0')}.jpg`);
-          fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
-          capturedFrames.push({ file, t: (tBefore + tAfter) / 2 });
-        } catch {
-          break;
+        if (paused) {
+          await new Promise<void>(resolve => { resumeWaiters.push(resolve); });
+          continue;
         }
+        const tBefore = now();
+        let failed = false;
+        inFlightCapture = (async () => {
+          try {
+            const buf = await captureScreenshotBuffer();
+            const tAfter = now();
+            const file = path.join(framesDir, `f_${String(frameIdx++).padStart(5, '0')}.jpg`);
+            fs.writeFileSync(file, buf);
+            const lastT = capturedFrames.length > 0 ? capturedFrames[capturedFrames.length - 1].t : -1;
+            const frameT = Math.max((tBefore + tAfter) / 2, lastT + 0.001);
+            capturedFrames.push({ file, t: frameT });
+          } catch {
+            failed = true;
+          }
+        })();
+        await inFlightCapture;
+        if (failed) break;
         const elapsedMs = (now() - tBefore) * 1000;
         const sleepMs = Math.max(0, 33 - elapsedMs);
-        if (sleepMs > 0 && capturing) {
+        if (sleepMs > 0 && capturing && !paused) {
           await new Promise(r => setTimeout(r, sleepMs));
         }
       }
     })();
 
-    log(`  Recording ${script.segments.length} segments (2x Retina, interactions only)`);
+    log(`  Recording ${script.segments.length} segments (2x Retina @ ${RECORDING_FPS}fps lock-step scroll)`);
     stateLog.push({
       actionIndex: -1,
       actionType: 'init',
@@ -837,7 +1090,7 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
       const ctx: ExecContext = {
         page, segmentIndex: si, now,
         timings, positions, stateLog, checkpoints,
-        checkpointDir, targetUrl, log,
+        checkpointDir, targetUrl, log, capture: captureController,
       };
       const videoStart = now();
       for (const action of segment.actions) {
@@ -850,6 +1103,8 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
     await page.waitForTimeout(400);
     recordingEnd = now();
     capturing = false;
+    paused = false;
+    wakeCaptureLoop();
     await captureLoop;
     await context.close();
 
@@ -867,7 +1122,7 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
       await execFileAsync(ffmpeg, [
         '-y', '-hide_banner', '-loglevel', 'error',
         '-f', 'concat', '-safe', '0', '-i', concatPath,
-        '-r', '30',
+        '-r', String(RECORDING_FPS),
         ...encoderArgs(enc, { bitrate: '16000k', crf: 16 }),
         rawVideo,
       ], { maxBuffer: 32 * 1024 * 1024 });

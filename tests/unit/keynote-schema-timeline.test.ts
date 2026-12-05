@@ -722,4 +722,50 @@ describe('scripted acts (one continuous take)', () => {
     // Zoom waits until scroll finishes (~pointerStartTime - 0.15 = 2.85s) instead of zooming mid-scroll
     expect(zoomKey!.at).toBeGreaterThanOrEqual(2.8);
   });
+
+  it('defaults keynote canvas to 60fps and safely deduplicates static frames without freezing motion', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { buildSourceFrameDedupe, frameStaticKey } = await import('../../src/keynote/render.js');
+
+    const f = film([
+      { type: 'title', text: 'Fast', tone: 'section', say: 'Opening section' },
+      { type: 'screen', src: 'a.mp4', from: 0, camera: 'wide' },
+    ]);
+    const plan = planFilm(f, {
+      media: new Map([[2, { width: 1440, height: 900, duration: 5 }]]),
+      telemetry: new Map(),
+      clips: new Map([['1:0', 3.0]]),
+    });
+    expect(plan.canvas.fps).toBe(60);
+
+    // Title shot: animating during build-in -> null; settled -> reusable static key
+    const titleShot = plan.shots[1];
+    expect(frameStaticKey(plan, frameAt(plan, titleShot.start + 0.3), new Map())).toBeNull();
+    const k1 = frameStaticKey(plan, frameAt(plan, titleShot.start + 2.4), new Map());
+    const k2 = frameStaticKey(plan, frameAt(plan, titleShot.start + 2.45), new Map());
+    expect(k1).not.toBeNull();
+    expect(k1).toBe(k2);
+
+    // Screen shot: deduped identical source frames reuse static key; moving frame changes key
+    const screenShot = plan.shots[2];
+    const dedupe = new Map([[2, [0, 0, 0, 3, 4]]]);
+    expect(frameStaticKey(plan, frameAt(plan, screenShot.start + 0.0), dedupe))
+      .toBe(frameStaticKey(plan, frameAt(plan, screenShot.start + 1 / 60), dedupe));
+    expect(frameStaticKey(plan, frameAt(plan, screenShot.start + 0.0), dedupe))
+      .not.toBe(frameStaticKey(plan, frameAt(plan, screenShot.start + 3 / 60), dedupe));
+
+    // Source frame dedupe collapses identical consecutive JPEG buffers
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'avf-dedupe-'));
+    try {
+      fs.writeFileSync(path.join(tmp, '00001.jpg'), Buffer.from('frame-a'));
+      fs.writeFileSync(path.join(tmp, '00002.jpg'), Buffer.from('frame-a'));
+      fs.writeFileSync(path.join(tmp, '00003.jpg'), Buffer.from('frame-b'));
+      fs.writeFileSync(path.join(tmp, '00004.jpg'), Buffer.from('frame-b'));
+      expect(buildSourceFrameDedupe(tmp, '.jpg', 4)).toEqual([0, 0, 2, 2]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

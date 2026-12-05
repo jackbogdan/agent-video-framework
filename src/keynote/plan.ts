@@ -207,7 +207,7 @@ export function planFilm(film: Film, inputs: PlanInputs): FilmPlan {
   const canvas: Canvas = {
     width: film.canvas?.width ?? 1920,
     height: film.canvas?.height ?? 1080,
-    fps: film.canvas?.fps ?? 30,
+    fps: film.canvas?.fps ?? 60,
   };
   const beat = film.beat ?? DEFAULT_BEAT;
   const flat = flattenShots(film);
@@ -866,6 +866,7 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number, x: n
 
 export function motionSamples(plan: FilmPlan, t: number, maxSamples = 5): number {
   const dt = 1 / plan.canvas.fps;
+  const fpsNorm = plan.canvas.fps / 30;
   const a = frameAt(plan, t);
   const b = frameAt(plan, t + dt);
   let speed = 0;
@@ -873,9 +874,17 @@ export function motionSamples(plan: FilmPlan, t: number, maxSamples = 5): number
     const s = plan.shots[la.index];
     const lb = b.find(x => x.index === la.index);
     if (!lb) continue;
-    speed = Math.max(speed, Math.abs(lb.scale - la.scale) * 400, Math.abs(lb.blur - la.blur) * 2, Math.abs(lb.dy - la.dy) * 800);
+    speed = Math.max(
+      speed,
+      Math.abs(lb.scale - la.scale) * 400 * fpsNorm,
+      Math.abs(lb.blur - la.blur) * 2 * fpsNorm,
+      Math.abs(lb.dy - la.dy) * 800 * fpsNorm,
+    );
     if (la.camera && lb.camera) {
-      speed = Math.max(speed, Math.abs(Math.log(lb.camera.z / la.camera.z)) * 900 + Math.hypot(lb.camera.cx - la.camera.cx, lb.camera.cy - la.camera.cy) * lb.camera.z);
+      speed = Math.max(
+        speed,
+        (Math.abs(Math.log(lb.camera.z / la.camera.z)) * 900 + Math.hypot(lb.camera.cx - la.camera.cx, lb.camera.cy - la.camera.cy) * lb.camera.z) * fpsNorm,
+      );
     }
     const lt = la.lt;
     if (s.shot.type === 'wall' && lt < 0.4 + s.shot.items.length * 0.14 + 0.4) speed = Math.max(speed, 12);

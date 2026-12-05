@@ -3,7 +3,9 @@ import {
   cursorStepCount,
   defaultScrollDuration,
   fluidCursorEase,
+  planLockstepScrollFrames,
   planScrollSteps,
+  RECORDING_FPS,
   smoothScrollEase,
 } from '../../src/drivers/web.js';
 
@@ -44,5 +46,29 @@ describe('showcase cursor motion', () => {
     expect(up.steps.every(x => x.delta <= 0)).toBe(true);
 
     expect(planScrollSteps(0).steps).toEqual([]);
+  });
+
+  it('plans 60fps lock-step scroll frames with 3-tap optical shutter sub-offsets on fast mid-scroll frames', () => {
+    expect(RECORDING_FPS).toBe(60);
+    const plan = planLockstepScrollFrames(620);
+    expect(plan.fps).toBe(60);
+    expect(plan.frames.length).toBeGreaterThanOrEqual(40);
+    expect(plan.frames.at(-1)!.offset).toBe(620);
+    // Final landing frame is always razor-sharp (1 sub-sample)
+    expect(plan.frames.at(-1)!.subOffsets).toEqual([620]);
+    // Mid-scroll peak velocity frames get 3 monotonic shutter sub-samples
+    const mid = plan.frames[Math.floor(plan.frames.length / 2)];
+    expect(mid.subOffsets).toHaveLength(3);
+    expect(mid.subOffsets[0]).toBeLessThan(mid.subOffsets[1]);
+    expect(mid.subOffsets[1]).toBeLessThan(mid.subOffsets[2]);
+    // Slow start frame stays razor-sharp
+    expect(plan.frames[0].subOffsets).toHaveLength(1);
+    // Negative scroll produces descending sub-offsets
+    const up = planLockstepScrollFrames(-620);
+    const upMid = up.frames[Math.floor(up.frames.length / 2)];
+    expect(upMid.subOffsets).toHaveLength(3);
+    expect(upMid.subOffsets[0]).toBeGreaterThan(upMid.subOffsets[1]);
+    expect(upMid.subOffsets[1]).toBeGreaterThan(upMid.subOffsets[2]);
+    expect(up.frames.at(-1)!.offset).toBe(-620);
   });
 });

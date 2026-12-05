@@ -13,7 +13,7 @@ import type { ActionTimingEntry } from '../driver.js';
 import type { NarrationManifest } from '../tts.js';
 import { voiceLines, type VoicedLine } from './voice.js';
 import { parseScript, validateFilm, type Film, type FilmIssue, type PresenterPlate, type Rect, type Shot } from './film.js';
-import { actKey, flattenShots, frameAt, MACRO_BEAT, motionSamples, musicEnvelopeExpr, musicWindows, narrationLines, planContinuityIssues, planFilm, takeFromAlignment, type ActTake, type FilmPlan, type MediaFacts, type PlannedShot, type Telemetry } from './plan.js';
+import { actKey, flattenShots, frameAt, MACRO_BEAT, motionSamples, musicEnvelopeExpr, musicWindows, narrationLines, planContinuityIssues, planFilm, takeFromAlignment, type ActTake, type FilmPlan, type LayerState, type MediaFacts, type PlannedShot, type Telemetry } from './plan.js';
 import { renderBed, writeWav } from './music.js';
 
 const execFileAsync = promisify(execFile);
@@ -175,7 +175,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   if (opts.preview) {
     film.canvas = { ...film.canvas, width: Math.round((film.canvas?.width ?? 1920) / 2), height: Math.round((film.canvas?.height ?? 1080) / 2), fps: 15 };
   }
-  const fps = film.canvas?.fps ?? 30;
+  const fps = film.canvas?.fps ?? 60;
 
   const media = new Map<number, MediaFacts>();
   const telemetry = new Map<number, Telemetry>();
@@ -238,10 +238,12 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
 
   const stageShots: StageSpec[] = [];
   const heroes: Array<{ src: string; claim: string }> = [];
+  const sourceDedupe = new Map<number, number[]>();
   const framesFor = async (src: string, from: number, to: number, key?: 'green' | 'none') => {
     const dir = await extractFrames(resolve(src), from, to, fps, cache, log, key);
     const ext = key === 'green' ? '.png' : '.jpg';
-    return { dir, ext, frameCount: fs.readdirSync(dir).filter(f => f.endsWith(ext)).length };
+    const frameCount = fs.readdirSync(dir).filter(f => f.endsWith(ext)).length;
+    return { dir, ext, frameCount };
   };
   const plateSpec = async (plate: PresenterPlate, seconds: number) => {
     const m = await probe(resolve(plate.src));
@@ -257,6 +259,9 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       spec.media = { width: ps.source.width, height: ps.source.height, fps, frameCount: f.frameCount, frames: fileUrl(`${f.dir}${path.sep}`), ext: f.ext };
       spec.window = ps.window;
       spec.hasCursor = Boolean(ps.cursor?.length);
+      if (s.type === 'screen' || s.type === 'clip' || (s.type === 'demo' && !s.presenter)) {
+        sourceDedupe.set(ps.index, buildSourceFrameDedupe(f.dir, f.ext, f.frameCount));
+      }
       if ((s.type === 'screen' || s.type === 'demo' || s.type === 'clip') && s.claim) {
         const heroT = s.heroAt ?? (ps.camera && ps.camera.length > 1 ? ps.camera[ps.camera.length - 1].at + 1.2 : ps.duration / 2);
         const k = Math.min(f.frameCount - 1, Math.max(0, Math.round(Math.min(heroT, ps.source.to - ps.source.from) * fps)));
@@ -370,7 +375,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
 
   const tF = Date.now();
   const stageSource = ['stage.html', 'stage.css', 'stage.js'].map(f => fs.readFileSync(path.join(STAGE_DIR, f), 'utf8')).join('\n');
-  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), v: 1 });
+  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), v: 2 });
   const picturePath = path.join(outputDir, `${slug(film.title)}.picture.mp4`);
   const pictureKeyPath = `${picturePath}.key`;
   const reusePicture = opts.still == null && !opts.stills?.length && fs.existsSync(picturePath)
@@ -400,7 +405,8 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       const r = await cdp.send('Page.captureScreenshot', { format, quality: format === 'jpeg' ? 96 : undefined, optimizeForSpeed: true });
       return Buffer.from(r.data, 'base64');
     };
-    const apply = (t: number) => page.evaluate(layers => (window as unknown as { __keynoteApply: (l: unknown) => Promise<boolean> }).__keynoteApply(layers), frameAt(plan, t));
+    const applyLayers = (layers: LayerState[]) => page.evaluate(l => (window as unknown as { __keynoteApply: (x: unknown) => Promise<boolean> }).__keynoteApply(l), layers);
+    const apply = (t: number) => applyLayers(frameAt(plan, t));
 
     const textIssues: string[] = [];
     for (const ps of plan.shots) {
@@ -428,13 +434,13 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
 
     const encoder = await detectEncoder(opts.forceSoftware);
     videoOnly = picturePath;
-    const K = opts.preview ? 1 : 4;
+    const K = opts.preview ? 1 : (fps >= 50 ? 2 : 4);
     const blurChain = K > 1 ? ['-vf', `tmix=frames=${K},select='not(mod(n+1\\,${K}))',setpts=N/(${fps}*TB)`] : [];
     const ff = spawn(await resolveFfmpeg(), [
       '-y', '-hide_banner', '-loglevel', 'error',
       '-f', 'image2pipe', '-framerate', String(fps * K), '-c:v', 'mjpeg', '-i', '-',
       ...blurChain,
-      ...encoderArgs(encoder, { bitrate: opts.preview ? '4000k' : '14000k', crf: 17 }),
+      ...encoderArgs(encoder, { bitrate: opts.preview ? '4000k' : (fps >= 50 ? '16000k' : '14000k'), crf: 17 }),
       '-r', String(fps), videoOnly,
     ], { stdio: ['pipe', 'ignore', 'pipe'] });
     let ffErr = '';
@@ -444,14 +450,29 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
     const total = Math.round(plan.duration * fps);
     const write = async (buf: Buffer) => { if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); };
     let blurred = 0;
+    let reused = 0;
+    let prevKey: string | null = null;
+    let prevBuf: Buffer | null = null;
     for (let f = 0; f < total; f++) {
       const t = f / fps;
       const samples = K > 1 ? Math.min(K, motionSamples(plan, t, K)) : 1;
       if (samples <= 1) {
-        await apply(t);
-        const buf = await capture('jpeg');
+        const layers = frameAt(plan, t);
+        const key = frameStaticKey(plan, layers, sourceDedupe);
+        let buf: Buffer;
+        if (key != null && key === prevKey && prevBuf != null) {
+          buf = prevBuf;
+          reused++;
+        } else {
+          await applyLayers(layers);
+          buf = await capture('jpeg');
+          prevKey = key;
+          prevBuf = buf;
+        }
         for (let k = 0; k < K; k++) await write(buf);
       } else {
+        prevKey = null;
+        prevBuf = null;
         blurred++;
         for (let k = 0; k < K; k++) {
           await apply(t + ((k + 0.5) / K - 0.5) * (0.5 / fps));
@@ -460,7 +481,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       }
       if (f % (fps * 5) === 0) log(`  frame ${f}/${total}`);
     }
-    log(`  motion blur on ${blurred}/${total} frames`);
+    log(`  motion blur on ${blurred}/${total} frames; reused ${reused}/${total} static frames`);
     ff.stdin.end();
     await ffDone;
     fs.writeFileSync(pictureKeyPath, pictureKey);
@@ -661,7 +682,7 @@ async function mix(
 
   const runMix = async (enc: string) => {
     const vEncode = hasOverlays
-      ? encoderArgs(enc, { bitrate: '14000k', crf: 17 })
+      ? encoderArgs(enc, { bitrate: plan.canvas.fps >= 50 ? '16000k' : '14000k', crf: 17 })
       : ['-c:v', 'copy', '-movflags', '+faststart'];
     await execFileAsync(await resolveFfmpeg(), [
       '-y', '-hide_banner', '-loglevel', 'error',
@@ -682,6 +703,99 @@ async function mix(
     }
     throw err;
   }
+}
+
+export function buildSourceFrameDedupe(dir: string, ext: string, frameCount: number): number[] {
+  const canonical: number[] = new Array(frameCount);
+  let prevBuf: Buffer | null = null;
+  let prevCanon = 0;
+  for (let i = 0; i < frameCount; i++) {
+    const file = path.join(dir, `${String(i + 1).padStart(5, '0')}${ext}`);
+    try {
+      const buf = fs.readFileSync(file);
+      if (prevBuf && buf.length === prevBuf.length && buf.equals(prevBuf)) {
+        canonical[i] = prevCanon;
+      } else {
+        canonical[i] = i;
+        prevCanon = i;
+        prevBuf = buf;
+      }
+    } catch {
+      canonical[i] = i;
+      prevCanon = i;
+      prevBuf = null;
+    }
+  }
+  return canonical;
+}
+
+export function shotSettleTime(shot: Shot): number | null {
+  switch (shot.type) {
+    case 'title': return 2.2;
+    case 'stat': return shot.steps?.length ? null : 2.0;
+    case 'lift': return 1.5;
+    case 'endcard': return 2.0;
+    case 'screen':
+    case 'clip':
+      return 0;
+    case 'demo':
+      return shot.presenter ? null : 0;
+    case 'motion': {
+      if (shot.template === 'diagram') return 0.7 + shot.items.length * 0.25 + 1.0;
+      if (shot.template === 'bars') return 0.6 + shot.items.length * 0.16 + 1.2;
+      if (shot.template === 'bento') {
+        if (shot.items.some(it => it.kind === 'marquee' || it.kind === 'search' || it.video)) return null;
+        return 0.4 + shot.items.length * 0.14 + 1.6;
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
+export function frameStaticKey(
+  plan: FilmPlan,
+  layers: LayerState[],
+  sourceDedupe: Map<number, number[]>,
+): string | null {
+  if (layers.length === 0) return 'empty';
+  const parts: string[] = [];
+  for (const layer of layers) {
+    if (
+      layer.opacity < 0.999
+      || Math.abs(layer.scale - 1) > 0.0005
+      || layer.blur > 0.05
+      || Math.abs(layer.dy) > 0.0005
+    ) {
+      return null;
+    }
+    const ps = plan.shots[layer.index];
+    if (!ps) return null;
+    const settleAt = shotSettleTime(ps.shot);
+    if (settleAt == null || layer.lt < settleAt) return null;
+
+    let key = String(layer.index);
+    if (ps.source) {
+      const dedupe = sourceDedupe.get(layer.index);
+      const rawIdx = Math.max(0, Math.round(((layer.sourceTime ?? ps.source.from) - ps.source.from) * plan.canvas.fps));
+      const clampedIdx = dedupe && dedupe.length > 0 ? Math.min(rawIdx, dedupe.length - 1) : rawIdx;
+      const canon = dedupe ? (dedupe[clampedIdx] ?? clampedIdx) : clampedIdx;
+      key += `@f${canon}`;
+    }
+    if (layer.camera) {
+      key += `@c${layer.camera.z.toFixed(4)},${layer.camera.cx.toFixed(2)},${layer.camera.cy.toFixed(2)}`;
+    }
+    if (layer.cursor) {
+      if (layer.cursor.opacity <= 0.001) {
+        key += '@p0';
+      } else {
+        key += `@p${layer.cursor.x.toFixed(1)},${layer.cursor.y.toFixed(1)},${layer.cursor.pressed.toFixed(3)},${layer.cursor.ripple.toFixed(3)},${layer.cursor.opacity.toFixed(3)}`;
+      }
+    }
+    parts.push(key);
+  }
+  return parts.join('|');
 }
 
 async function extractFrames(src: string, from: number, to: number, fps: number, cache: ContentCache, log: (l: string) => void, chroma?: 'green' | 'none'): Promise<string> {
