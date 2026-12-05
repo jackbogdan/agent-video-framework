@@ -277,8 +277,12 @@ export function createMcpServer(): McpServer {
     {
       filmPath: z.string().describe('Path to keynote film JSON file'),
       outputDir: z.string().describe('Output directory for MP4, contact sheet, VTT captions, plan, and report'),
-      narrate: z.boolean().optional().describe('Synthesize ElevenLabs voice & music (default false; uses estimated/cached timing when false)'),
-      subtitles: z.boolean().optional().describe('Burn dark-background / white-text voiceover subtitles onto the rendered video (defaults to true when narrate is true; set true to show script subtitles on silent previews too)'),
+      narrate: z.boolean().optional().describe('Synthesize voiceover (local Kokoro-82M or ElevenLabs) & music (default false; uses estimated/cached timing when false)'),
+      ttsProvider: z.enum(['elevenlabs', 'kokoro']).optional().describe('Override TTS provider (kokoro for local offline TTS, elevenlabs for cloud TTS)'),
+      voiceId: z.string().optional().describe('Override voice ID (e.g. af_heart or af_bella for Kokoro)'),
+      subtitles: z.boolean().optional().describe('Burn voiceover subtitles onto the rendered video (defaults to true when narrate is true; set false for clean footage + SRT sidecar without subtitle safe-zone upward shift)'),
+      html: z.boolean().optional().describe('Also export a playable HTML presentation bundle (html/index.html) that runs the film live in code alongside the MP4'),
+      htmlOnly: z.boolean().optional().describe('Export only the playable HTML presentation bundle + SRT/VTT (skips Chromium frame capture and ffmpeg MP4 encoding for ~1s output)'),
       subtitleTheme: z.union([
         z.enum(['dark', 'light', 'brand', 'bold', 'minimal']),
         z.object({
@@ -306,7 +310,11 @@ export function createMcpServer(): McpServer {
       try {
         const result = await renderKeynote(path.resolve(args.filmPath), path.resolve(args.outputDir), {
           narrate: Boolean(args.narrate),
+          ttsProvider: args.ttsProvider,
+          voiceId: args.voiceId,
           subtitles: args.subtitles,
+          html: Boolean(args.html),
+          htmlOnly: Boolean(args.htmlOnly),
           subtitleTheme: args.subtitleTheme,
           preview: Boolean(args.preview),
           still: args.still,
@@ -322,6 +330,8 @@ export function createMcpServer(): McpServer {
             output: result.output,
             sheet: result.sheet,
             captions: result.captions,
+            srt: result.srt,
+            html: result.html,
             duration: result.plan?.duration,
             stages: result.stages,
             logs: logs.slice(-50),

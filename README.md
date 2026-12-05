@@ -61,11 +61,12 @@ node dist/cli.js record examples/walkthrough.example.json out/walkthrough --narr
 node dist/cli.js screenshot http://localhost:3000 out/hero-card.png \
   --target '{"role":"region","name":"Overview"}' --padding 0.14
 
-# Lint, preview, and render a keynote announcement film
+# Lint, preview, render MP4, or export an interactive HTML player running the whole film live in code
 node dist/cli.js keynote examples/keynote-film.example.json --lint
 node dist/cli.js keynote examples/keynote-film.example.json out/keynote --still 2
 node dist/cli.js keynote examples/keynote-film.example.json out/keynote --preview
-node dist/cli.js keynote examples/keynote-film.example.json out/keynote --narrate --tts kokoro --voice af_heart --no-subtitles
+node dist/cli.js keynote examples/keynote-film.example.json out/keynote --narrate --tts kokoro --voice af_heart --no-subtitles --html
+node dist/cli.js keynote examples/keynote-film.example.json out/keynote --narrate --tts kokoro --voice af_heart --no-subtitles --html-only
 ```
 
 ### Local Offline Voiceover with Kokoro-82M (Zero API Keys)

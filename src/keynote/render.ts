@@ -13,6 +13,7 @@ import type { ActionTimingEntry } from '../driver.js';
 import { resolveTtsProvider, type NarrationManifest, type TtsProvider } from '../tts.js';
 import { DEFAULT_KOKORO_VOICE } from '../kokoro.js';
 import { voiceLines, type VoicedLine } from './voice.js';
+import { exportPlayableHtml } from './html-export.js';
 import { parseScript, validateFilm, type Film, type FilmIssue, type PresenterPlate, type Rect, type Shot } from './film.js';
 import { actKey, flattenShots, frameAt, MACRO_BEAT, motionSamples, musicEnvelopeExpr, musicWindows, narrationLines, planContinuityIssues, planFilm, takeFromAlignment, type ActTake, type FilmPlan, type LayerState, type MediaFacts, type PlannedShot, type Telemetry } from './plan.js';
 import { renderBed, writeWav } from './music.js';
@@ -28,6 +29,8 @@ export interface KeynoteOptions {
   voiceId?: string;
   subtitles?: boolean;
   subtitleTheme?: SubtitlePreset | SubtitleThemeConfig;
+  html?: boolean;
+  htmlOnly?: boolean;
   preview?: boolean;
   still?: number;
   stills?: number[];
@@ -43,6 +46,7 @@ export interface KeynoteResult {
   sheet?: string;
   captions?: string;
   srt?: string;
+  html?: string;
   plan?: FilmPlan;
   stages?: { narrateMs: number; framesMs: number; mixMs: number; totalMs: number };
 }
@@ -199,6 +203,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   const clipsDir = path.join(outputDir, 'narration');
   const clips = new Map<string, number>();
   let voiced: VoicedLine[] = [];
+  let voiceMeta: { provider: string; voiceId: string; dtype?: string } | undefined;
   const lines = narrationLines(film);
   if (opts.narrate && lines.length) {
     loadDotEnv(baseDir);
@@ -208,6 +213,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       || (provider === 'kokoro'
         ? process.env.AVF_KOKORO_VOICE || DEFAULT_KOKORO_VOICE
         : process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE);
+    voiceMeta = { provider, voiceId, ...(provider === 'kokoro' ? { dtype: film.voice?.dtype || process.env.AVF_KOKORO_DTYPE || 'fp32' } : {}) };
     voiced = await voiceLines(lines, clipsDir, {
       provider,
       voiceId,
@@ -247,6 +253,90 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
     }
   }
   log(`Plan: ${plan.shots.length} shots, ${plan.duration.toFixed(1)}s at ${plan.canvas.width}x${plan.canvas.height}@${fps}`);
+
+  const outBase = path.join(outputDir, slug(film.title));
+  const willBurnSubtitles = Boolean(opts.subtitles ?? Boolean(opts.narrate));
+  const placed = placeLines(plan, voiced);
+
+  let cues: CaptionCue[] = [];
+  if (placed.length) {
+    const manifest: NarrationManifest = {
+      voiceId: '', modelId: '', segmentGap: 0,
+      clips: placed.map((p, i) => ({ index: i, text: p.line.text, duration: p.line.duration, file: p.line.file, timing: 'during' as const, alignment: p.line.alignment })),
+    };
+    const timeline: Timeline = { segments: [], audio: placed.map((p, i) => ({ clipIndex: i, file: p.line.file, at: p.at, duration: p.line.duration })), totalDuration: plan.duration };
+    cues = buildCues(timeline, manifest);
+  } else if (opts.subtitles) {
+    cues = buildScriptCues(film, plan);
+  }
+
+  let captions: string | undefined;
+  let srt: string | undefined;
+  if (cues.length) {
+    captions = `${outBase}.vtt`;
+    srt = `${outBase}.srt`;
+    fs.writeFileSync(captions, buildVtt(cues));
+    fs.writeFileSync(srt, buildSrt(cues));
+  }
+
+  let music: { src: string; gainDb?: number; duckDb?: number; envelope?: string; fades?: boolean } | undefined;
+  if (film.music?.cues?.length) {
+    const bedFile = path.join(outputDir, 'music-cues.wav');
+    const args = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-t', plan.duration.toFixed(3), '-i', 'anullsrc=r=48000:cl=stereo'];
+    const parts: string[] = [];
+    let k = 1;
+    for (const c of film.music.cues) {
+      const src = resolve(c.src);
+      const m = await probe(src);
+      const at = c.at === 'start' ? 0 : c.at === 'end' ? Math.max(0, plan.duration - m.duration - (c.endPad ?? 0)) : c.at;
+      args.push('-i', src);
+      const ms = Math.round(at * 1000);
+      parts.push(`[${k}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=${c.gainDb ?? 0}dB,adelay=${ms}|${ms}[c${k}]`);
+      k++;
+    }
+    const ins = Array.from({ length: k - 1 }, (_, i) => `[c${i + 1}]`).join('');
+    args.push('-filter_complex', `${parts.join(';')};[0:a]${ins}amix=inputs=${k}:duration=first:normalize=0[bed]`, '-map', '[bed]', '-t', plan.duration.toFixed(3), bedFile);
+    await execFileAsync(await resolveFfmpeg(), args, { maxBuffer: 32 * 1024 * 1024 });
+    music = { src: bedFile, gainDb: film.music.gainDb ?? -4, duckDb: film.music.duckDb ?? 10, fades: false };
+  } else if (film.music?.src) {
+    music = { ...film.music, src: resolve(film.music.src) };
+  } else if (film.music?.generate) {
+    const g = typeof film.music.generate === 'object' ? film.music.generate : {};
+    const bedFile = path.join(outputDir, 'music-bed.wav');
+    writeWav(bedFile, renderBed({ duration: plan.duration, bpm: g.bpm, seed: g.seed }));
+    music = { src: bedFile, gainDb: film.music.gainDb ?? -20, duckDb: film.music.duckDb ?? 4 };
+  }
+  if (music && !film.music?.cues?.length && (film.music?.mode ?? 'transitions') === 'transitions') {
+    music.envelope = musicEnvelopeExpr(musicWindows(film, plan));
+    if (film.music?.gainDb == null) music.gainDb = -8;
+  }
+
+  let html: string | undefined;
+  if (opts.html || opts.htmlOnly) {
+    const exported = await exportPlayableHtml({
+      film,
+      plan,
+      baseDir,
+      outputDir,
+      clipsDir,
+      voiced,
+      placed,
+      cues,
+      subtitleSafeZone: willBurnSubtitles,
+      defaultCaptionsOn: willBurnSubtitles,
+      music,
+      voiceMeta,
+      phraseTimesFn: phraseTimes,
+      log,
+    });
+    html = exported.indexPath;
+  }
+
+  if (opts.htmlOnly) {
+    const stages = { narrateMs, framesMs: 0, mixMs: 0, totalMs: Date.now() - t0 };
+    fs.writeFileSync(path.join(outputDir, 'keynote-report.json'), JSON.stringify({ html, captions, srt, duration: plan.duration, issues, stages }, null, 2));
+    return { status: 'done', issues, captions, srt, html, plan, stages };
+  }
 
   const stageShots: StageSpec[] = [];
   const heroes: Array<{ src: string; claim: string }> = [];
@@ -390,16 +480,14 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   const fontFaces = (film.theme?.fonts || []).map(f => ({ ...f, src: fileUrl(resolve(f.src)) }));
 
   const tF = Date.now();
-  const willBurnSubtitles = Boolean(opts.subtitles ?? Boolean(opts.narrate));
   const stageSource = ['stage.html', 'stage.css', 'stage.js'].map(f => fs.readFileSync(path.join(STAGE_DIR, f), 'utf8')).join('\n');
-  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), willBurnSubtitles, v: 3 });
+  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), willBurnSubtitles, v: 4 });
   const picturePath = path.join(outputDir, `${slug(film.title)}.picture.mp4`);
   const pictureKeyPath = `${picturePath}.key`;
   const reusePicture = opts.still == null && !opts.stills?.length && fs.existsSync(picturePath)
     && fs.existsSync(pictureKeyPath) && fs.readFileSync(pictureKeyPath, 'utf8') === pictureKey;
   if (reusePicture) log('  Picture unchanged: reusing rendered frames');
   const browser = reusePicture ? null : await launch();
-  const outBase = path.join(outputDir, slug(film.title));
   let videoOnly = reusePicture ? picturePath : '';
   if (browser) try {
     const page = await browser.newPage({ viewport: { width: plan.canvas.width, height: plan.canvas.height }, deviceScaleFactor: 1 });
@@ -416,6 +504,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       canvas: plan.canvas,
       theme: { ...film.theme, fonts: fontFaces },
       shots: stageShots,
+      subtitleSafeZone: willBurnSubtitles,
     });
     const cdp = await page.context().newCDPSession(page);
     const capture = async (format: 'jpeg' | 'png') => {
@@ -515,60 +604,8 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
 
   const tM = Date.now();
   const output = `${outBase}.mp4`;
-  const placed = placeLines(plan, voiced);
-  let music: { src: string; gainDb?: number; duckDb?: number; envelope?: string; fades?: boolean } | undefined;
-  if (film.music?.cues?.length) {
-    const bedFile = path.join(outputDir, 'music-cues.wav');
-    const args = ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-t', plan.duration.toFixed(3), '-i', 'anullsrc=r=48000:cl=stereo'];
-    const parts: string[] = [];
-    let k = 1;
-    for (const c of film.music.cues) {
-      const src = resolve(c.src);
-      const m = await probe(src);
-      const at = c.at === 'start' ? 0 : c.at === 'end' ? Math.max(0, plan.duration - m.duration - (c.endPad ?? 0)) : c.at;
-      args.push('-i', src);
-      const ms = Math.round(at * 1000);
-      parts.push(`[${k}:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=${c.gainDb ?? 0}dB,adelay=${ms}|${ms}[c${k}]`);
-      k++;
-    }
-    const ins = Array.from({ length: k - 1 }, (_, i) => `[c${i + 1}]`).join('');
-    args.push('-filter_complex', `${parts.join(';')};[0:a]${ins}amix=inputs=${k}:duration=first:normalize=0[bed]`, '-map', '[bed]', '-t', plan.duration.toFixed(3), bedFile);
-    await execFileAsync(await resolveFfmpeg(), args, { maxBuffer: 32 * 1024 * 1024 });
-    music = { src: bedFile, gainDb: film.music.gainDb ?? -4, duckDb: film.music.duckDb ?? 10, fades: false };
-  } else if (film.music?.src) {
-    music = { ...film.music, src: resolve(film.music.src) };
-  } else if (film.music?.generate) {
-    const g = typeof film.music.generate === 'object' ? film.music.generate : {};
-    const bedFile = path.join(outputDir, 'music-bed.wav');
-    writeWav(bedFile, renderBed({ duration: plan.duration, bpm: g.bpm, seed: g.seed }));
-    music = { src: bedFile, gainDb: film.music.gainDb ?? -20, duckDb: film.music.duckDb ?? 4 };
-  }
-  if (music && !film.music?.cues?.length && (film.music?.mode ?? 'transitions') === 'transitions') {
-    music.envelope = musicEnvelopeExpr(musicWindows(film, plan));
-    if (film.music?.gainDb == null) music.gainDb = -8;
-  }
-  let cues: CaptionCue[] = [];
-  if (placed.length) {
-    const manifest: NarrationManifest = {
-      voiceId: '', modelId: '', segmentGap: 0,
-      clips: placed.map((p, i) => ({ index: i, text: p.line.text, duration: p.line.duration, file: p.line.file, timing: 'during' as const, alignment: p.line.alignment })),
-    };
-    const timeline: Timeline = { segments: [], audio: placed.map((p, i) => ({ clipIndex: i, file: p.line.file, at: p.at, duration: p.line.duration })), totalDuration: plan.duration };
-    cues = buildCues(timeline, manifest);
-  } else if (opts.subtitles) {
-    cues = buildScriptCues(film, plan);
-  }
 
-  let captions: string | undefined;
-  let srt: string | undefined;
-  if (cues.length) {
-    captions = `${outBase}.vtt`;
-    srt = `${outBase}.srt`;
-    fs.writeFileSync(captions, buildVtt(cues));
-    fs.writeFileSync(srt, buildSrt(cues));
-  }
-
-  const wantSubtitles = (opts.subtitles ?? Boolean(opts.narrate)) && cues.length > 0;
+  const wantSubtitles = willBurnSubtitles && cues.length > 0;
   const subTmpDir = `${outBase}.caption-cards`;
   let subtitleOverlays: { items: CaptionOverlayItem[]; marginBottom: number } | undefined;
   try {
@@ -585,8 +622,8 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   const mixMs = Date.now() - tM;
 
   const stages = { narrateMs, framesMs, mixMs, totalMs: Date.now() - t0 };
-  fs.writeFileSync(path.join(outputDir, 'keynote-report.json'), JSON.stringify({ output, captions, srt, duration: plan.duration, issues, stages }, null, 2));
-  return { status: 'done', issues, output, sheet, captions, srt, plan, stages };
+  fs.writeFileSync(path.join(outputDir, 'keynote-report.json'), JSON.stringify({ output, captions, srt, html, duration: plan.duration, issues, stages }, null, 2));
+  return { status: 'done', issues, output, sheet, captions, srt, html, plan, stages };
 }
 
 function buildScriptCues(film: Film, plan: FilmPlan): CaptionCue[] {

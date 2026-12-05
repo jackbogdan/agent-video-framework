@@ -18,14 +18,18 @@ npm run example:hybrid
 # Fast half-res preview draft (960x540 @ 15fps)
 npm run example:hybrid:preview
 
-# Full 1080p with ElevenLabs voiceover (requires ELEVENLABS_API_KEY)
-node examples/hybrid-showcase/run.mjs --narrate
+# Full 1080p with local Kokoro-82M voiceover (clean footage + synced .srt, zero API keys)
+node examples/hybrid-showcase/run.mjs --narrate --tts kokoro --no-subtitles
+
+# Export a playable HTML page that runs the entire showcase live in code (takes ~1s with --html-only)
+avf keynote examples/hybrid-showcase/film.json out/film --narrate --no-subtitles --html-only
 ```
 
 Outputs are written under `examples/hybrid-showcase/out/film/`:
 - `pulsedeploy-2-5-hybrid-showcase.mp4` — the final stitched video
 - `pulsedeploy-2-5-hybrid-showcase.sheet.jpg` — contact sheet for fast visual review
-- `pulsedeploy-2-5-hybrid-showcase.vtt` — timed WebVTT captions
+- `pulsedeploy-2-5-hybrid-showcase.srt` / `.vtt` — timed captions (always emitted when narrated)
+- `html/index.html` — playable HTML presentation bundle (when `--html` or `--html-only` is passed)
 
 ## Make it on-brand for your product
 

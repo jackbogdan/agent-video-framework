@@ -14,3 +14,4 @@ export { captureProductShot, computeFramedClip, validateShotMeasurements, DEFAUL
 export * from './keynote/film.js';
 export { planFilm, planContinuityIssues, frameAt, cameraAt, cursorAt, cursorPath, focusState, clampCamera, canvasCamera, windowRect, type FilmPlan, type PlannedShot, type LayerState } from './keynote/plan.js';
 export { renderKeynote, type KeynoteOptions, type KeynoteResult } from './keynote/render.js';
+export { exportPlayableHtml, buildPlayerHtml, buildPlayerScript, type HtmlExportAsset, type HtmlExportInput, type HtmlExportResult } from './keynote/html-export.js';

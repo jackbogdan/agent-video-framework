@@ -134,13 +134,58 @@
     };
   }
 
+  function createMediaEl(parent, cls, media) {
+    if (media && media.videoSrc) {
+      const v = el('video', cls, parent);
+      v.src = media.videoSrc;
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = 'auto';
+      v.setAttribute('playsinline', '');
+      v.setAttribute('muted', '');
+      return v;
+    }
+    return el('img', cls, parent);
+  }
+
+  function syncMedia(node, media, timeSec, runtimeOpts) {
+    if (media && media.videoSrc && node.tagName === 'VIDEO') {
+      const target = Math.max(0, (media.from || 0) + timeSec);
+      const playing = Boolean(runtimeOpts && runtimeOpts.playing);
+      const rate = (runtimeOpts && runtimeOpts.playbackRate) || 1;
+      if (node.readyState >= 1) {
+        const clamped = Number.isFinite(node.duration) && node.duration > 0
+          ? Math.min(Math.max(0, target), Math.max(0, node.duration - 0.02))
+          : target;
+        const drift = Math.abs((node.currentTime || 0) - clamped);
+        if (!playing || drift > 0.18 || (runtimeOpts && runtimeOpts.seeking)) {
+          try { node.currentTime = clamped; } catch {}
+        }
+      }
+      if (node.playbackRate !== rate) {
+        try { node.playbackRate = rate; } catch {}
+      }
+      if (playing) {
+        if (node.paused) {
+          const p = node.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } else if (!node.paused) {
+        node.pause();
+      }
+      return Promise.resolve();
+    }
+    const f = clamp(Math.round(timeSec * media.fps), 0, media.frameCount - 1);
+    return setFrame(node, frameUrl(media, f));
+  }
+
   function screenLike(root, s, opts) {
     const bd = opts.noBackdrop ? null : backdrop(root, opts.laptop ? 'paper' : s.backdrop);
     const cam = el('div', 'camera', root);
     if (opts.laptop) laptopBody(cam, s.window);
     const win = el('div', opts.bare ? 'window bare' : 'window', cam);
     Object.assign(win.style, { left: `${s.window.x}px`, top: `${s.window.y}px`, width: `${s.window.w}px`, height: `${s.window.h}px` });
-    const img = el('img', 'frame', win);
+    const img = createMediaEl(win, 'frame', s.media);
     const scale = s.window.w / s.media.width;
     const cursorSize = Math.max(24, Math.round(s.window.w * 0.036));
     const cursorScale = cursorSize / 26;
@@ -194,8 +239,7 @@
         cursor.style.display = 'none';
         if (ripple) ripple.style.display = 'none';
       }
-      const f = clamp(Math.round((layer.sourceTime - (s.data.from || 0)) * s.media.fps), 0, s.media.frameCount - 1);
-      return setFrame(img, frameUrl(s.media, f));
+      return syncMedia(img, s.media, Math.max(0, layer.sourceTime - (s.data.from || 0)), layer._runtime);
     };
   }
 
@@ -580,9 +624,10 @@
     const gap = Math.round(H * (hasHeader ? 0.085 : 0.1));
     const total = items.length * size + (items.length - 1) * gap;
     const x0 = (W - total) / 2;
+    const subSafe = Boolean(film.subtitleSafeZone);
     const y0 = hasHeader
-      ? Math.round(H * (hasSub ? 0.30 : 0.33))
-      : H / 2 - size / 2 - Math.round(H * 0.06);
+      ? Math.round(H * (subSafe ? (hasSub ? 0.30 : 0.33) : (hasSub ? 0.35 : 0.37)))
+      : H / 2 - size / 2 - Math.round(H * (subSafe ? 0.06 : 0.02));
     const focus = el('div', 'tri-focus', root);
     const themeColors = [
       film.theme?.accentA || film.theme?.accent || '#0A84FF',
@@ -711,7 +756,7 @@
         const vid = s.videos && s.videos[i];
         if (vid) {
           t.classList.add('bento-k-brand');
-          o.bg = el('img', 'bento-hero-bg', t); o.vid = vid;
+          o.bg = createMediaEl(t, 'bento-hero-bg', vid); o.vid = vid;
           el('div', 'bento-hero-veil', t);
         } else if (isEditorial) {
           t.classList.add('bento-k-editorial-hero');
@@ -1042,7 +1087,7 @@
       order.forEach((i, k) => { tiles[i].at = k === 0 ? -0.2 : 0.08 + k * 0.08; });
     };
     tiles.forEach((o, k) => { o.at = k * 0.08; });
-    return (lt) => {
+    return (lt, layer) => {
       layoutOnce();
       const pending = [];
       for (const o of tiles) {
@@ -1051,7 +1096,7 @@
         o.t.style.transform = `scale(${0.92 + 0.08 * k})`;
         const p = lt - o.at - 0.14;
         if (o.kind === 'hero') {
-          if (o.bg) pending.push(setFrame(o.bg, frameUrl(o.vid, clamp(Math.round(lt * o.vid.fps), 0, o.vid.frameCount - 1))));
+          if (o.bg) pending.push(syncMedia(o.bg, o.vid, lt, layer && layer._runtime));
           else o.t.style.backgroundPosition = '50% 50%';
           if (o.rings) {
             const settle = kease(clamp(p / 1.15, 0, 1));
@@ -1420,7 +1465,7 @@
 
     presenter(root, s) {
       const wrap = el('div', 'presenter', root);
-      const img = el('img', 'frame', wrap);
+      const img = createMediaEl(wrap, 'frame', s.media);
       let lower = null;
       if (s.data.name) {
         lower = el('div', 'lower-third', root);
@@ -1434,8 +1479,7 @@
           lower.style.opacity = String(inP * (1 - outP));
           lower.style.transform = `translateY(${(1 - inP) * 12}px)`;
         }
-        const f = clamp(Math.round((layer.sourceTime - (s.data.from || 0)) * s.media.fps), 0, s.media.frameCount - 1);
-        return setFrame(img, frameUrl(s.media, f));
+        return syncMedia(img, s.media, Math.max(0, layer.sourceTime - (s.data.from || 0)), layer._runtime);
       };
     },
 
@@ -1493,14 +1537,13 @@
     },
 
     clip(root, s) {
-      const img = el('img', 'frame', el('div', 'presenter', root));
+      const img = createMediaEl(el('div', 'presenter', root), 'frame', s.media);
       const lines = s.data.label ? [].concat(s.data.label) : [];
       const label = lines.length ? el('div', `device-label side-${s.data.labelSide || 'right'}${lines.length > 2 ? ' list' : ''}`, root) : null;
       if (label) lines.forEach((t) => el('div', 'device-label-line', label, t));
       return (lt, layer) => {
         if (label) label.style.opacity = lt >= (s.data.labelAt || 0) ? '1' : '0';
-        const f = clamp(Math.round((layer.sourceTime - (s.data.from || 0)) * s.media.fps), 0, s.media.frameCount - 1);
-        return setFrame(img, frameUrl(s.media, f));
+        return syncMedia(img, s.media, Math.max(0, layer.sourceTime - (s.data.from || 0)), layer._runtime);
       };
     },
 
@@ -1714,6 +1757,7 @@
     const isDarkTheme = theme.mode === 'dark';
     const surfaceStyle = theme.surfaceStyle || 'apple';
     docEl.classList.add(`style-${surfaceStyle}`, `theme-${isDarkTheme ? 'dark' : 'light'}`);
+    docEl.classList.toggle('subtitle-safe', Boolean(spec.subtitleSafeZone));
     docEl.style.setProperty('--w', `${spec.canvas.width}px`);
     docEl.style.setProperty('--h', `${spec.canvas.height}px`);
     if (theme.font) docEl.style.setProperty('--font', theme.font);
@@ -1793,9 +1837,15 @@
     return issues;
   };
 
-  window.__keynoteApply = async (layers) => {
+  window.__keynoteApply = async (layers, runtimeOpts) => {
     const on = new Set(layers.map((l) => l.index));
-    for (const [index, s] of shots) s.node.classList.toggle('on', on.has(index));
+    for (const [index, s] of shots) {
+      const active = on.has(index);
+      s.node.classList.toggle('on', active);
+      if (!active && runtimeOpts) {
+        s.node.querySelectorAll('video').forEach((v) => { if (!v.paused) v.pause(); });
+      }
+    }
     const pending = [];
     layers.forEach((layer, z) => {
       const s = shots.get(layer.index);
@@ -1803,7 +1853,7 @@
       s.node.style.opacity = String(layer.opacity);
       s.node.style.transform = `translateY(${layer.dy * 100}%) scale(${layer.scale})`;
       s.node.style.filter = layer.blur > 0.05 ? `blur(${layer.blur}px)` : 'none';
-      const p = s.draw(layer.lt, layer);
+      const p = s.draw(layer.lt, runtimeOpts ? { ...layer, _runtime: runtimeOpts } : layer);
       if (p) pending.push(p);
     });
     await Promise.all(pending);

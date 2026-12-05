@@ -58,7 +58,7 @@ Usage:
   avf screenshot <url> <out.png> [--target <name-or-json>] [--selector <css>] [--wait-for <css>] [--padding <ratio>] [--min-width <px>] [--min-height <px>] [--max-width-ratio <r>] [--full-page]
   avf surfaces --map <surface-map.json> --url <baseUrl> [--region <id>]... [--ready <selector>] [--query k=v]... [--json] [--out <report.json>]
   avf keynote <film.json> --lint
-  avf keynote <film.json> <outputDir> [--narrate] [--tts elevenlabs|kokoro] [--voice <voiceId>] [--subtitles | --no-subtitles] [--subtitle-theme dark|light|brand|bold|minimal] [--preview] [--still <seconds>] [--stills a,b,c] [--software] [--cache-dir <dir>]
+  avf keynote <film.json> <outputDir> [--narrate] [--tts elevenlabs|kokoro] [--voice <voiceId>] [--subtitles | --no-subtitles] [--subtitle-theme dark|light|brand|bold|minimal] [--html | --html-only] [--preview] [--still <seconds>] [--stills a,b,c] [--software] [--cache-dir <dir>]
   avf mcp`);
 }
 
@@ -341,6 +341,8 @@ async function main() {
         voiceId: flags.values.get('voice')?.[0],
         subtitles: subtitlesFlag,
         subtitleTheme: flags.values.get('subtitle-theme')?.[0] as any,
+        html: flags.bools.has('html'),
+        htmlOnly: flags.bools.has('html-only'),
         preview: flags.bools.has('preview'),
         still: still != null ? Number(still) : undefined,
         stills: flags.values.get('stills')?.[0]?.split(',').map(Number).filter(Number.isFinite),
@@ -349,7 +351,7 @@ async function main() {
         log,
       });
       if (result.status === 'invalid') process.exit(1);
-      console.log(JSON.stringify({ output: result.output, sheet: result.sheet, captions: result.captions, srt: result.srt, duration: result.plan?.duration, stages: result.stages }, null, 2));
+      console.log(JSON.stringify({ output: result.output, sheet: result.sheet, captions: result.captions, srt: result.srt, html: result.html, duration: result.plan?.duration, stages: result.stages }, null, 2));
       break;
     }
 
