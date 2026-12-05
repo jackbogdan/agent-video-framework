@@ -15,7 +15,6 @@
         {
           "id": "title",
           "type": "title",
-          "eyebrow": "Introducing",
           "text": "Acme Studio 2.0",
           "tone": "gradient"
         },

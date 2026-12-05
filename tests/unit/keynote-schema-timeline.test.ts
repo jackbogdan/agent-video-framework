@@ -768,4 +768,28 @@ describe('scripted acts (one continuous take)', () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('flags secondary eyebrow text on opening brand titles and generic meta-eyebrows', () => {
+    const withEyebrow: Film = {
+      ...film([]),
+      acts: [
+        { id: 'open', kind: 'open', shots: [{ type: 'title', eyebrow: 'Current AI · Product Showcase', text: 'Quilt', tone: 'gradient' }] },
+        { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'Quilt' }] },
+      ],
+    };
+    const r1 = validateFilm(withEyebrow);
+    expect(r1.ok).toBe(true);
+    expect(r1.issues.some(i => i.level === 'style' && i.path.includes('eyebrow') && i.message.includes('product branding'))).toBe(true);
+
+    const cleanBrand: Film = {
+      ...film([]),
+      acts: [
+        { id: 'open', kind: 'open', shots: [{ type: 'title', text: 'Quilt', tone: 'gradient' }] },
+        { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'Quilt' }] },
+      ],
+    };
+    const r2 = validateFilm(cleanBrand);
+    expect(r2.ok).toBe(true);
+    expect(r2.issues.some(i => i.path.includes('eyebrow'))).toBe(false);
+  });
 });

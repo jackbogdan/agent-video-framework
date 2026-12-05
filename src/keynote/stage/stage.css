@@ -687,12 +687,93 @@ html, body {
 .cat-hero-bleed .cat-number { font-size: 150px; }
 .cat-hero-bleed .cat-sub { font-size: 40px; margin-top: 0; }
 
-/* Triptych: the app's glyphs, scaled up; the focus ring moves on each word */
-.tri-tile { position: absolute; border-radius: 92px; background: #1c1c1e; opacity: 0; transform-origin: 50% 50%; }
-.tri-icon { position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; margin: -95px 0 0 -95px; background: #f5f5f7;
-  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
-.tri-label { position: absolute; transform: translateX(-50%); font-family: var(--display); font-weight: 500; font-size: 44px; line-height: 1.2; color: #f5f5f7; white-space: nowrap; opacity: 0; }
-.tri-focus { position: absolute; box-sizing: border-box; border: 6px solid #fff; border-radius: 108px; opacity: 0; transform-origin: 50% 50%; }
+/* Triptych: brand-aware glyphs, scaled up; the focus ring moves on each beat */
+.tri-icon-head {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: calc(var(--h) * 0.085);
+  text-align: center;
+  opacity: 0;
+}
+.tri-tile {
+  position: absolute;
+  border-radius: calc(var(--h) * 0.064);
+  background: #ffffff;
+  border: 1.5px solid rgba(29, 29, 31, 0.09);
+  box-shadow: 0 calc(var(--h) * 0.014) calc(var(--h) * 0.036) rgba(0, 0, 0, 0.06);
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+.bento-dark .tri-tile {
+  background: #181c26;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 calc(var(--h) * 0.018) calc(var(--h) * 0.045) rgba(0, 0, 0, 0.45);
+}
+.bento-editorial .tri-tile {
+  background: var(--brand-surface);
+  border: 1.5px solid var(--brand-border);
+  border-radius: var(--brand-radius, 0px);
+  box-shadow: none;
+}
+.tri-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 190px;
+  height: 190px;
+  margin: -95px 0 0 -95px;
+  background: rgba(29, 29, 31, 0.28);
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+}
+.bento-dark .tri-icon { background: rgba(245, 247, 251, 0.45); }
+.bento-editorial .tri-icon { background: rgba(23, 22, 20, 0.28); }
+.tri-icon-lit { opacity: 0; }
+.tri-label-wrap {
+  position: absolute;
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: 0;
+}
+.tri-label {
+  font-family: var(--display);
+  font-weight: 650;
+  font-size: calc(var(--h) * 0.036);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--brand-ink, #1d1d1f);
+}
+.bento-dark .tri-label { color: #f5f7fb; }
+.tri-sub {
+  margin-top: calc(var(--h) * 0.008);
+  font-family: var(--font);
+  font-size: calc(var(--h) * 0.02);
+  line-height: 1.35;
+  color: var(--brand-ink-soft, #6e6e73);
+}
+.bento-dark .tri-sub { color: #94a3b8; }
+.tri-focus {
+  position: absolute;
+  box-sizing: border-box;
+  border: 5px solid var(--accent-a);
+  border-radius: calc(var(--h) * 0.076);
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+.bento-editorial .tri-focus {
+  border-width: 4px;
+  border-radius: var(--brand-radius, 0px);
+}
+.title-brand-mark {
+  display: block;
+  width: auto;
+  height: calc(var(--h) * 0.13);
+  margin: 0 auto calc(var(--h) * 0.034);
+  object-fit: contain;
+  opacity: 0;
+}
 
 /* Apple bento: light or dark brand field, mixed sizes, one animated visual and colour per tile */
 .flat-bento { background: #f5f5f7; }

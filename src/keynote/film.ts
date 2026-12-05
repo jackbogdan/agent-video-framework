@@ -396,6 +396,13 @@ export function validateFilm(raw: unknown): { ok: boolean; issues: FilmIssue[] }
         if (wordCount(shot.say) > 40) style(`${sp}.say`, 'more than 40 words on one shot; split it so the picture changes');
       }
       if (shot.type === 'title' && wordCount(shot.text) > 6) style(`${sp}.text`, 'title cards carry ≤6 words');
+      if (shot.type === 'title' && shot.eyebrow) {
+        if (act.kind === 'open') {
+          style(`${sp}.eyebrow`, 'opening title should focus purely on product branding (logo/mark + product name); omit secondary eyebrow text');
+        } else if (/\b(showcase|demo|walkthrough|introducing|presentation|video|overview)\b/i.test(shot.eyebrow)) {
+          style(`${sp}.eyebrow`, `avoid generic meta-eyebrow "${shot.eyebrow}" on title slides; let the brand or chapter headline stand alone`);
+        }
+      }
       if (shot.type === 'stat' && !/\d/.test(shot.value)) style(`${sp}.value`, 'stat value should be a number ("30%", "5x")');
       if (shot.type === 'words' && shot.phrases.some(p => wordCount(p) > 4)) style(`${sp}.phrases`, 'kinetic phrases work at ≤4 words each');
       if (shot.type === 'stage' && shot.wall) {

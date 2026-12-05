@@ -2,8 +2,9 @@
 
 A **middle tier** between a plain screen walkthrough and a full Apple-style keynote:
 
-- **Real recorded clips of your app in use** (`screen` shots with automatic camera framing, post-navigation wide context beats, and synced cursor, plus `lift` close-ups cropped straight from the recordings)
-- **Apple-keynote explanatory interstitials that make concepts grokkable** (`motion` `diagram` for step-by-step architecture/pipelines, `bars` for comparisons/tiers, `triptych` for 3 modes/pillars, `stat` callouts, `title` section cards, `words` kinetic phrases, on-brand `bento` summary, automatic `recap` hero strip, and `endcard`) — vary how each chapter communicates ideas instead of showing wall-to-wall screen recordings!
+- **Real recorded clips of your app in use** (`screen` shots with 60fps lock-step smooth scrolling, automatic camera framing, post-navigation wide context beats, and synced cursor)
+- **Apple-keynote conceptual visuals instead of dense screenshot crops**: use `motion` `triptych` (glowing icon tiles with moving focus ring `{id.1..3}` and 20 built-in glyphs), `diagram` (connected step pipelines), `bars` (tiers/comparisons), `category` (ecosystem breadth), `stat`, `words`, on-brand `bento`, `recap`, and `endcard` to explain how rules, charters, modes, and protocols work without making viewers squint at cropped UI text. Reserve `lift` strictly for isolating a single unmistakable UI widget or metric.
+- **Pure brand opening title**: show your product's logo/mark (`icon`) and product name (`text`) on `"backdrop": "brand"` — never add generic secondary eyebrow labels like `"Product Showcase"` or `"Introducing"`.
 - **Zero generated images, zero generated video, zero virtual sets, and zero paid video APIs** — 100% deterministic HTML/CSS + real Playwright recordings!
 
 ## Run it end-to-end

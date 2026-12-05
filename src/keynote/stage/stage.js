@@ -414,8 +414,40 @@
     };
   }
 
+  const GLYPHS = {
+    shield: '<path d="M12 2.5L4.5 5.6v5.7c0 4.9 3.2 9.4 7.5 10.7 4.3-1.3 7.5-5.8 7.5-10.7V5.6L12 2.5zm-1.1 12.9l-3.3-3.3 1.4-1.4 1.9 1.9 4.5-4.5 1.4 1.4-5.9 5.9z"/>',
+    check: '<path d="M12 2.2a9.8 9.8 0 1 0 0 19.6 9.8 9.8 0 0 0 0-19.6zm-1.3 13.7l-3.6-3.6 1.5-1.5 2.1 2.1 4.9-4.9 1.5 1.5-6.4 6.4z"/>',
+    eye: '<path d="M12 5C6.5 5 2.2 8.4 1 12c1.2 3.6 5.5 7 11 7s9.8-3.4 11-7c-1.2-3.6-5.5-7-11-7zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4zm0-6.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/>',
+    browser: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 4v10h16V8H4zm1.8-2.2a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8zm3 0a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8zm2.6 4.7l4.6 3-4.6 3v-6z"/>',
+    code: '<path d="M8.7 16.6L4.1 12l4.6-4.6L7.3 6 1.3 12l6 6 1.4-1.4zm6.6 0l4.6-4.6-4.6-4.6L16.7 6l6 6-6 6-1.4-1.4zM13.6 4.5l-2 15-1.9-.3 2-15 1.9.3z"/>',
+    merge: '<path d="M7 4.2a2.8 2.8 0 1 0 1 5.4v4.8a2.8 2.8 0 1 0 2 0V11c1.2 1.1 2.8 1.8 4.6 2v1.4a2.8 2.8 0 1 0 2 0v-2.4a1 1 0 0 0-1-1c-2.2 0-4.3-.9-5.6-2.4V9.6A2.8 2.8 0 0 0 7 4.2z"/>',
+    layers: '<path d="M12 2.8L2.2 7.8 12 12.8l9.8-5L12 2.8zm0 12.1L4.1 10.9 2.2 12 12 17l9.8-5-1.9-1.1-7.9 4zm0 3.7L4.1 14.6 2.2 15.7 12 20.7l9.8-5-1.9-1.1-7.9 4z"/>',
+    lock: '<path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7zm2 10.2a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4z"/>',
+    users: '<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.5 1a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4zM9 13c-3.1 0-6 1.6-6 4.2V19h12v-1.8C15 14.6 12.1 13 9 13zm7.5.8c-.6 0-1.2.1-1.7.3 1.1.9 1.7 2 1.7 3.2V19H21v-1.5c0-2.1-2.2-3.7-4.5-3.7z"/>',
+    sparkles: '<path d="M11 2l2.1 5.9L19 10l-5.9 2.1L11 18l-2.1-5.9L3 10l5.9-2.1L11 2zm7.5 12l1 2.7 2.5 1-2.5 1-1 2.7-1-2.7-2.5-1 2.5-1 1-2.7z"/>',
+    cpu: '<path d="M9 2v2H7a2 2 0 0 0-2 2v2H3v2h2v4H3v2h2v2a2 2 0 0 0 2 2h2v2h2v-2h2v2h2v-2h2a2 2 0 0 0 2-2v-2h2v-2h-2v-4h2V8h-2V6a2 2 0 0 0-2-2h-2V2h-2v2h-2V2H9zm0 7h6v6H9V9z"/>',
+    globe: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3.1a14 14 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4.1c.9 1.1 1.6 2.5 2 3.9h-4c.4-1.4 1.1-2.8 2-3.9zM9.6 4.4A14 14 0 0 0 8.2 8H5.1a8 8 0 0 1 4.5-3.6zM4.2 10h3.6c-.1.7-.2 1.3-.2 2s.1 1.3.2 2H4.2a7.9 7.9 0 0 1 0-4zm.9 6h3.1c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zm6.9 3.9c-.9-1.1-1.6-2.5-2-3.9h4c-.4 1.4-1.1 2.8-2 3.9zm2.4-.3c.6-1.1 1.1-2.3 1.4-3.6h3.1a8 8 0 0 1-4.5 3.6zm1.8-5.6c.1-.7.2-1.3.2-2s-.1-1.3-.2-2h3.6a7.9 7.9 0 0 1 0 4h-3.6z"/>',
+    gauge: '<path d="M12 4a9.5 9.5 0 0 0-9.5 9.5c0 2.5 1 4.8 2.6 6.5h13.8a9.4 9.4 0 0 0 2.6-6.5A9.5 9.5 0 0 0 12 4zm5.1 6.2l-3.9 5a2 2 0 1 1-1.6-1.3l4.6-4.5a.7.7 0 0 1 .9.8z"/>',
+    terminal: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm1.8 4.4l3.8 3.6-3.8 3.6 1.4 1.4 5.2-5-5.2-5-1.4 1.4zm6.4 7.6H18v-2h-5.8v2z"/>',
+    'file-check': '<path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.8V8h4.2L13 3.8zm-2.3 12.9l-2.9-2.9 1.4-1.4 1.5 1.5 3.8-3.8 1.4 1.4-5.2 5.2z"/>',
+    zap: '<path d="M13.2 2L4 13.5h6.5L9.4 22 20 10.2h-6.4L13.2 2z"/>',
+    bot: '<path d="M11 2h2v2.1a7 7 0 0 1 6 6.9v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a7 7 0 0 1 6-6.9V2zm-2 9.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>',
+    sliders: '<path d="M4 6h7v2H4V6zm11 0h5v2h-5V6zm-3-2h2v6h-2V4zM4 11h3v2H4v-2zm7 0h9v2h-9v-2zm-3-2h2v6H8V9zm-4 7h10v2H4v-2zm14 0h2v2h-2v-2zm-3-2h2v6h-2v-6z"/>',
+    play: '<path d="M6 4.5l14 7.5-14 7.5v-15z"/>',
+    rocket: '<path d="M14.5 2.5c3.2.2 6.8 1.2 7 7-.3 3.4-2.5 6.4-5.4 8.2l-1.5 3.3-3.2-2.2-1.9.7-4.5-4.5.7-1.9L3.5 9.9l3.3-1.5C8.6 5.5 11.6 3.3 14.5 2.5zm.5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>',
+  };
+
+  const resolveGlyphUrl = (url) => {
+    if (!url || !url.startsWith('glyph:')) return url;
+    const name = url.slice('glyph:'.length).toLowerCase();
+    const body = GLYPHS[name] || GLYPHS.sparkles;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#000">${body}</svg>`;
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  };
+
   const maskIcon = (node, url) => {
-    node.style.webkitMaskImage = `url("${url}")`; node.style.maskImage = `url("${url}")`;
+    const src = resolveGlyphUrl(url);
+    node.style.webkitMaskImage = `url("${src}")`; node.style.maskImage = `url("${src}")`;
   };
   function motionDiagram(root, s) {
     const isEditorial = film.theme?.surfaceStyle === 'editorial';
@@ -537,43 +569,82 @@
       };
     }
     const W = film.canvas.width, H = film.canvas.height;
-    const size = Math.round(H * 0.37), gap = Math.round(H * 0.1);
+    const hasHeader = Boolean(s.data.title || s.data.subtitle);
+    const hasSub = items.some(it => Boolean(it.sub));
+    const head = hasHeader ? el('div', 'tri-icon-head', root) : null;
+    if (head) {
+      if (s.data.subtitle) el('div', 'diag-kicker', head, s.data.subtitle);
+      if (s.data.title) el('div', 'diag-title', head, s.data.title);
+    }
+    const size = Math.round(H * (hasHeader ? 0.27 : 0.35));
+    const gap = Math.round(H * (hasHeader ? 0.085 : 0.1));
     const total = items.length * size + (items.length - 1) * gap;
-    const x0 = (W - total) / 2, y0 = H / 2 - size / 2 - Math.round(H * 0.05);
+    const x0 = (W - total) / 2;
+    const y0 = hasHeader
+      ? Math.round(H * (hasSub ? 0.30 : 0.33))
+      : H / 2 - size / 2 - Math.round(H * 0.06);
     const focus = el('div', 'tri-focus', root);
+    const themeColors = [
+      film.theme?.accentA || film.theme?.accent || '#0A84FF',
+      film.theme?.accentB || '#30D158',
+      film.theme?.accentC || '#FF9F0A',
+    ];
     const tiles = items.map((it, i) => {
+      const color = it.color || themeColors[i % themeColors.length];
       const x = x0 + i * (size + gap);
       const t = el('div', 'tri-tile', root);
       Object.assign(t.style, { left: `${x}px`, top: `${y0}px`, width: `${size}px`, height: `${size}px` });
       const base = el('div', 'tri-icon', t);
-      const lit = el('div', 'tri-icon', t);
+      const lit = el('div', 'tri-icon tri-icon-lit', t);
+      const iconPx = Math.round(size * 0.48);
+      for (const ic of [base, lit]) {
+        Object.assign(ic.style, { width: `${iconPx}px`, height: `${iconPx}px`, margin: `${-iconPx / 2}px 0 0 ${-iconPx / 2}px` });
+      }
       const url = s.icons && s.icons[i];
       if (url) { maskIcon(base, url); maskIcon(lit, url); }
-      lit.style.background = it.color || '#f5f5f7';
-      const lab = el('div', 'tri-label', root, it.label || '');
-      Object.assign(lab.style, { left: `${x + size / 2}px`, top: `${y0 + size + Math.round(H * 0.036)}px` });
-      return { t, lit, lab, x, color: it.color || '#f5f5f7' };
+      lit.style.background = color;
+      const labWrap = el('div', 'tri-label-wrap', root);
+      Object.assign(labWrap.style, { left: `${x + size / 2}px`, top: `${y0 + size + Math.round(H * 0.032)}px`, width: `${size + gap * 0.72}px` });
+      el('div', 'tri-label', labWrap, it.label || '');
+      if (it.sub) el('div', 'tri-sub', labWrap, it.sub);
+      return { t, lit, lab: labWrap, x, color };
     });
+    const autoStepSpan = Math.max(0.95, Math.min(1.5, (s.duration - 0.8) / Math.max(1, items.length)));
+    const stepTimes = s.itemAt && s.itemAt.length
+      ? s.itemAt
+      : items.map((_, i) => 0.55 + i * autoStepSpan);
     return (lt) => {
-      const at = s.itemAt || [];
-      let k = -1; at.forEach((t, i) => { if (lt >= t) k = i; });
-      const u = k < 0 ? 0 : kease(clamp((lt - at[k]) / 0.4, 0, 1));
+      if (head) {
+        const hp = smooth(lt / 0.35);
+        head.style.opacity = String(hp);
+        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
+      }
+      let k = -1;
+      stepTimes.forEach((t, i) => { if (lt >= t) k = i; });
+      const u = k < 0 ? 0 : kease(clamp((lt - stepTimes[k]) / 0.38, 0, 1));
       tiles.forEach((o, i) => {
-        const since = lt - (0.15 + i * 0.12);
+        const since = lt - (0.12 + i * 0.12);
         const a = clamp(since / 0.2, 0, 1);
         const sel = k === i ? u : (k >= 0 && k - 1 === i ? 1 - u : 0);
-        const dim = k < 0 ? 1 : 0.38 + 0.62 * sel;
+        const dim = k < 0 ? 1 : 0.42 + 0.58 * sel;
         o.t.style.opacity = String(a * dim);
         o.lab.style.opacity = String(a * dim);
-        o.t.style.transform = `translateY(${(1 - spring(since, 0.5)) * 40}px) scale(${1 + 0.04 * sel})`;
-        o.lab.style.transform = `translate(-50%, ${(1 - spring(since, 0.5)) * 40}px)`;
+        o.t.style.transform = `translateY(${(1 - spring(since, 0.5)) * 36}px) scale(${1 + 0.04 * sel})`;
+        o.lab.style.transform = `translate(-50%, ${(1 - spring(since, 0.5)) * 36}px)`;
         o.lit.style.opacity = String(sel);
       });
       if (k >= 0) {
         const cur = tiles[k], prev = tiles[Math.max(0, k - 1)];
         const x = prev.x + (cur.x - prev.x) * (k === 0 ? 1 : u);
-        Object.assign(focus.style, { left: `${x - 18}px`, top: `${y0 - 18}px`, width: `${size + 36}px`, height: `${size + 36}px`, borderColor: cur.color });
-        focus.style.opacity = String(clamp((lt - at[0]) / 0.15, 0, 1));
+        const pad = Math.round(size * 0.055);
+        Object.assign(focus.style, {
+          left: `${x - pad}px`,
+          top: `${y0 - pad}px`,
+          width: `${size + pad * 2}px`,
+          height: `${size + pad * 2}px`,
+          borderColor: cur.color,
+        });
+        focus.style.opacity = String(clamp((lt - stepTimes[0]) / 0.15, 0, 1));
         focus.style.transform = `scale(${1 + 0.04 * (k === 0 ? u : 1)})`;
       } else focus.style.opacity = '0';
     };
@@ -1209,13 +1280,20 @@
         el('span', 'ea-3', bar);
       }
       const c = el('div', `center tone-${s.data.tone || 'ink'}`, root);
+      const brandMark = !section && s.icon ? el('img', 'title-brand-mark', c) : null;
+      if (brandMark) brandMark.src = s.icon;
       const eyebrow = s.data.eyebrow ? el('div', 'eyebrow', c, s.data.eyebrow) : null;
       const title = el('div', 'title', c);
       if (section) { title.textContent = s.data.text; return () => {}; }
       const words = splitWords(title, s.data.text);
       return (lt) => {
+        if (brandMark) {
+          const mq = spring(lt, 0.55);
+          brandMark.style.opacity = String(clamp(lt / 0.25, 0, 1));
+          brandMark.style.transform = `scale(${0.86 + 0.14 * mq})`;
+        }
         if (eyebrow) eyebrow.style.opacity = String(smooth(lt / 0.5));
-        buildWords(words, lt, eyebrow ? 0.2 : 0.05);
+        buildWords(words, lt, brandMark || eyebrow ? 0.18 : 0.05);
       };
     },
 

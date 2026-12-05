@@ -20,7 +20,6 @@
         {
           "id": "title",
           "type": "title",
-          "eyebrow": "Product Showcase",
           "text": "PulseDeploy 2.5",
           "tone": "gradient"
         },
@@ -41,7 +40,7 @@
       "id": "deploy",
       "kind": "chapter",
       "backdrop": "mist",
-      "script": "{deploy_title} Shipping a release takes one click. {deploy_diagram} Every build verifies health probes, replicates to 18 regions, and flips traffic with an atomic pointer swap. {deploy_screen} Open the release dialog, enter a version, and deploy straight to all 18 edge regions. {deploy_lift} Every region verifies the cutover automatically in under 3 seconds.",
+      "script": "{deploy_title} Shipping a release takes one click. {deploy_diagram} Every build verifies health probes, replicates to 18 regions, and flips traffic with an atomic pointer swap. {deploy_screen} Open the release dialog, enter a version, and deploy straight to all 18 edge regions. {deploy_guarantees} Every cutover enforces three guarantees: {deploy_guarantees.1} live health checks, {deploy_guarantees.2} global edge parity, {deploy_guarantees.3} and zero dropped traffic.",
       "shots": [
         {
           "id": "deploy_title",
@@ -75,13 +74,18 @@
           "claim": "Ship to 18 regions in one click"
         },
         {
-          "id": "deploy_lift",
-          "type": "lift",
-          "in": "rise",
-          "src": "out/clips/deploy/demo.mp4",
-          "at": 7.0,
-          "crop": { "x": 0.195, "y": 0.115, "w": 0.78, "h": 0.34 },
-          "caption": "Verified live across all 18 edge regions in 2.8s"
+          "id": "deploy_guarantees",
+          "type": "motion",
+          "in": "dissolve",
+          "template": "triptych",
+          "tone": "dark",
+          "subtitle": "BUILT-IN RELEASE GUARANTEES",
+          "title": "Verified before traffic shifts",
+          "items": [
+            { "label": "Health Probes", "sub": "Every PoP passes synthetic checks", "icon": "shield", "color": "#3B82F6" },
+            { "label": "Global Parity", "sub": "All 18 edge regions match bit-for-bit", "icon": "globe", "color": "#8B5CF6" },
+            { "label": "Zero Drops", "sub": "Atomic cutover with instant fallback", "icon": "zap", "color": "#10B981" }
+          ]
         }
       ]
     },

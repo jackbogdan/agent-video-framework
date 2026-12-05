@@ -339,7 +339,11 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       }
     }
     if (s.type === 'motion' && s.items.some(i => i.icon || i.img)) {
-      spec.icons = s.items.map(i => (i.icon ? fileUrl(resolve(i.icon)) : null));
+      spec.icons = s.items.map(i => {
+        if (!i.icon) return null;
+        if (/^[a-z0-9-]+$/i.test(i.icon)) return `glyph:${i.icon.toLowerCase()}`;
+        return fileUrl(resolve(i.icon));
+      });
       spec.imgs = [];
       for (const i of s.items) {
         if (!i.img) { spec.imgs.push(null); continue; }

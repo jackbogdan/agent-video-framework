@@ -68,9 +68,8 @@ Use whichever interface your agent host provides:
 - **The real product, performing.** UI beats are recordings of the real UI (`scripts/capture/record.mjs`
   or walkthrough engine captures) or morphs that land exactly on the real element: real states,
   real offsets, real metadata. Never a stand-in that doesn't become the product.
-- **Motion expresses the idea** (`references/craft.md`): several -> one -> what it did;
-  choices as the product's own glyphs; breadth that bleeds past the frame; an Apple bento
-  whose hero tile is the brand.
+- **Opening title = pure branding.** Show the product's icon/logo (`icon`) and product name (`text`) on `"backdrop": "brand"` — never add secondary meta-eyebrow text like `"Product Showcase"` or `"Introducing"`.
+- **Motion expresses the idea — don't fall back to screenshot crops (`lift`) for concepts** (`references/craft.md`): use `triptych` (built-in glyphs or custom SVGs + cue-synced focus ring `{id.1..3}`), `diagram` (connected steps), `bars`, `pick`, `category`, and on-brand animated `bento` to visually explain how charters, rules, modes, or pipelines work without forcing viewers to squint at screenshots.
 - **Money first:** generated video is billed per second (Seedance 1080p ~$14 per 10 s clip).
   Never call Fal or OpenRouter video generation without the user's approval of an estimated total
   (`scripts/fal-motion.py --estimate` / `scripts/openrouter-video.py --estimate`); reuse the
