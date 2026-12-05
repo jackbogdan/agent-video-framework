@@ -1291,8 +1291,8 @@
 
   function themePalette() {
     return [
-      film.theme?.accentA || film.theme?.accent || '#3a7bfd',
-      film.theme?.accentB || '#a45cf6',
+      film.theme?.accentA || film.theme?.accent || '#0071e3',
+      film.theme?.accentB || '#8b5cf6',
       film.theme?.accentC || '#10b981',
       film.theme?.accentD || '#f59e0b',
     ];
@@ -1301,10 +1301,10 @@
   function setupMotionSurface(root, s, defaultDark = false) {
     const isEditorial = film.theme?.surfaceStyle === 'editorial';
     const isDark = s.data.tone ? s.data.tone === 'dark' : (film.theme?.mode ? film.theme.mode === 'dark' : defaultDark);
-    flat(root, isEditorial ? 'brand-ed' : (isDark ? 'bento-dark' : 'bento'));
     if (isDark && !isEditorial) root.classList.add('bento-dark');
+    if (isEditorial) root.classList.add('bento-editorial');
+    el('div', 'ak-studio-bg', root);
     if (isEditorial) {
-      root.classList.add('bento-editorial');
       const bar = el('div', 'editorial-accent-bar', root);
       el('span', 'ea-1', bar);
       el('span', 'ea-2', bar);
@@ -1321,25 +1321,82 @@
     return head;
   }
 
-  /* ── 1. Compare: Split-Screen Before / After ──────────────────────────── */
+  function makeSquircle(parent, glyphUrl, color) {
+    const sq = el('div', 'ak-squircle', parent);
+    sq.style.setProperty('--ic-c', color);
+    const ic = el('div', 'ak-squircle-glyph', sq);
+    maskIcon(ic, glyphUrl || 'sparkles');
+    return sq;
+  }
+
+  function makeSiliconPattern(parent, variant, isLight, accentColor) {
+    const svg = svgEl('svg', { class: 'bp-micro-svg', viewBox: '0 0 200 200', preserveAspectRatio: 'none' }, parent);
+    const stroke = isLight
+      ? 'rgba(15,23,42,0.18)'
+      : (accentColor ? `color-mix(in srgb, ${accentColor} 46%, rgba(255,255,255,0.28))` : 'rgba(125,211,252,0.34)');
+    const fill = isLight
+      ? 'rgba(15,23,42,0.065)'
+      : (accentColor ? `color-mix(in srgb, ${accentColor} 14%, rgba(255,255,255,0.06))` : 'rgba(125,211,252,0.1)');
+    const mode = variant % 5;
+    if (mode === 0) {
+      // Multi-core CPU tile array (4x4 clusters with sub-caches)
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+        svgEl('rect', { x: 8 + c * 47, y: 8 + r * 47, width: 40, height: 40, rx: 2, fill, stroke, 'stroke-width': '1' }, svg);
+        svgEl('rect', { x: 14 + c * 47, y: 14 + r * 47, width: 14, height: 28, fill: 'none', stroke, 'stroke-width': '0.7' }, svg);
+        svgEl('line', { x1: 32 + c * 47, y1: 14 + r * 47, x2: 43 + c * 47, y2: 14 + r * 47, stroke, 'stroke-width': '0.8' }, svg);
+        svgEl('line', { x1: 32 + c * 47, y1: 22 + r * 47, x2: 43 + c * 47, y2: 22 + r * 47, stroke, 'stroke-width': '0.8' }, svg);
+        svgEl('line', { x1: 32 + c * 47, y1: 30 + r * 47, x2: 43 + c * 47, y2: 30 + r * 47, stroke, 'stroke-width': '0.8' }, svg);
+      }
+    } else if (mode === 1) {
+      // Dense GPU shader columns
+      for (let c = 0; c < 8; c++) {
+        svgEl('rect', { x: 8 + c * 23.5, y: 8, width: 18, height: 184, rx: 1.5, fill, stroke, 'stroke-width': '0.8' }, svg);
+        for (let r = 0; r < 10; r++) {
+          svgEl('line', { x1: 10 + c * 23.5, y1: 18 + r * 17.5, x2: 24 + c * 23.5, y2: 18 + r * 17.5, stroke, 'stroke-width': '0.7' }, svg);
+        }
+      }
+    } else if (mode === 2) {
+      // Display / IO timing matrix
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 6; c++) {
+        svgEl('rect', { x: 8 + c * 31, y: 8 + r * 23, width: 25, height: 17, rx: 1, fill: (r + c) % 3 === 0 ? fill : 'none', stroke, 'stroke-width': '0.85' }, svg);
+      }
+    } else if (mode === 3) {
+      // High-bandwidth memory fabric banks
+      for (let r = 0; r < 6; r++) {
+        svgEl('rect', { x: 8, y: 10 + r * 31, width: 184, height: 22, rx: 1.5, fill, stroke, 'stroke-width': '0.85' }, svg);
+        for (let c = 1; c < 12; c++) {
+          svgEl('line', { x1: 8 + c * 15.5, y1: 10 + r * 31, x2: 8 + c * 15.5, y2: 32 + r * 31, stroke, 'stroke-width': '0.65' }, svg);
+        }
+      }
+    } else {
+      // Neural Engine systolic grid
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+        svgEl('rect', { x: 8 + c * 23.5, y: 8 + r * 23.5, width: 18, height: 18, rx: 1.5, fill: (r % 2 === 0 && c % 2 === 0) ? fill : 'none', stroke, 'stroke-width': '0.85' }, svg);
+      }
+    }
+    return svg;
+  }
+
+  /* ── 1. Compare: Cinematic Split-Canvas Before / After ────────────────── */
   function motionCompare(root, s) {
     const { palette } = setupMotionSurface(root, s, false);
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s);
-    const grid = el('div', 'cmp-grid', stage);
+    const split = el('div', 'cmp-split', stage);
     const items = (s.data.items || []).slice(0, 2);
-    const warnSvg = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3.2L2.6 20h18.8L12 3.2z" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v4.5M12 17.2v.2" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>';
-    const okSvg = (c) => `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="${c}" stroke-width="2"/><path d="M8 12.2l2.8 2.8L16.2 9.2" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const warnSvg = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3.2L2.6 20h18.8L12 3.2z" stroke="#f59e0b" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 9.4v4.6M12 17.2v.2" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    const okSvg = (c) => `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="${c}" stroke-width="2.1"/><path d="M8 12.2l2.8 2.8L16.2 9.2" stroke="${c}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-    const buildCol = (it, idx) => {
+    const buildPane = (it, idx) => {
       const tone = it.tone || (idx === 0 ? 'warn' : 'ok');
       const color = it.color || (tone === 'warn' ? '#f59e0b' : palette[0]);
-      const card = el('div', `cmp-card tone-${tone}`, grid);
-      card.style.setProperty('--cmp-c', color);
-      if (it.badge) el('div', 'cmp-pill', card, it.badge);
-      el('div', 'cmp-label', card, it.label || '');
-      if (it.sub) el('div', 'cmp-sub', card, it.sub);
-      const list = el('div', 'cmp-list', card);
+      const pane = el('div', `cmp-pane tone-${tone}`, split);
+      pane.style.setProperty('--cmp-c', color);
+      const top = el('div', '', pane);
+      if (it.badge) el('div', 'cmp-eyebrow', top, it.badge);
+      el('div', 'cmp-label', top, it.label || '');
+      if (it.sub) el('div', 'cmp-sub', top, it.sub);
+      const list = el('div', 'cmp-list', pane);
       const rows = (it.list || []).map((txt) => {
         const row = el('div', 'cmp-row', list);
         const mk = el('span', 'cmp-mark', row);
@@ -1348,59 +1405,55 @@
         return row;
       });
       if (it.metric || it.display) {
-        const ft = el('div', 'cmp-footer', card);
+        const ft = el('div', 'cmp-footer', pane);
         el('span', 'cmp-metric', ft, it.metric || it.display);
       }
-      return { card, rows, tone };
+      return { pane, rows, tone };
     };
 
-    const left = items[0] ? buildCol(items[0], 0) : null;
-    const mid = el('div', 'cmp-mid', grid);
-    const lTop = el('div', 'cmp-div-line', mid);
-    const vs = el('div', 'cmp-vs', mid, 'VS');
-    const lBot = el('div', 'cmp-div-line', mid);
-    const right = items[1] ? buildCol(items[1], 1) : null;
+    const left = items[0] ? buildPane(items[0], 0) : null;
+    const divider = el('div', 'cmp-divider', split);
+    const right = items[1] ? buildPane(items[1], 1) : null;
 
-    const times = s.itemAt && s.itemAt.length >= 2 ? s.itemAt : [0.28, 1.15];
+    const times = s.itemAt && s.itemAt.length >= 2 ? s.itemAt : [0.22, 1.05];
     return (lt) => {
       if (head) {
-        const hp = smooth(lt / 0.35);
+        const hp = smooth(lt / 0.34);
         head.style.opacity = String(hp);
         head.style.transform = `translateY(${(1 - hp) * 14}px)`;
       }
-      const divP = kease(clamp((lt - (times[0] + 0.35)) / 0.45, 0, 1));
-      lTop.style.transform = `scaleY(${divP})`;
-      lBot.style.transform = `scaleY(${divP})`;
-      vs.style.opacity = String(divP);
-      vs.style.transform = `scale(${0.7 + 0.3 * divP})`;
+      const divP = kease(clamp((lt - (times[0] + 0.3)) / 0.45, 0, 1));
+      divider.style.transform = `scaleY(${divP})`;
 
       [left, right].forEach((col, ci) => {
         if (!col) return;
-        const t0 = times[ci] ?? (0.28 + ci * 0.85);
+        const t0 = times[ci] ?? (0.22 + ci * 0.82);
         const q = spring(lt - t0, 0.5);
-        const arrive = clamp((lt - t0) / 0.2, 0, 1);
+        const arrive = clamp((lt - t0) / 0.22, 0, 1);
         const dimLeft = ci === 0 && right && col.tone === 'warn'
-          ? 1 - 0.24 * kease(clamp((lt - (times[1] ?? 1.15) - 0.15) / 0.5, 0, 1))
+          ? 1 - 0.22 * kease(clamp((lt - (times[1] ?? 1.05) - 0.12) / 0.5, 0, 1))
           : 1;
-        col.card.style.opacity = String(arrive * dimLeft);
-        col.card.style.transform = `translateY(${(1 - q) * 30}px)`;
+        col.pane.style.opacity = String(arrive * dimLeft);
+        col.pane.style.transform = `translateY(${(1 - q) * 24}px)`;
         col.rows.forEach((r, ri) => {
-          const rp = spring(lt - (t0 + 0.14 + ri * 0.14), 0.44);
-          r.style.opacity = String(clamp((lt - (t0 + 0.14 + ri * 0.14)) / 0.16, 0, 1));
+          const rp = spring(lt - (t0 + 0.14 + ri * 0.13), 0.44);
+          r.style.opacity = String(clamp((lt - (t0 + 0.14 + ri * 0.13)) / 0.16, 0, 1));
           r.style.transform = `translateX(${(1 - rp) * -18}px)`;
         });
       });
     };
   }
 
-  /* ── 2. Blueprint: Apple Silicon Schematic Block / Die Map ────────────── */
+  /* ── 2. Blueprint: High-Density Apple Silicon Die Schematic ───────────── */
   function motionBlueprint(root, s) {
     const { isEditorial, isDark, palette } = setupMotionSurface(root, s, true);
-    if (!isDark && !isEditorial) root.classList.add('bp-light');
+    const isLight = !isDark && !isEditorial;
+    if (isLight) root.classList.add('bp-light');
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s, true);
     const layout = el('div', 'bp-layout', stage);
     const dieWrap = el('div', 'bp-die-wrap', layout);
+    el('div', 'bp-die-halo', dieWrap);
     const die = el('div', 'bp-die', dieWrap);
     const items = s.data.items || [];
     const areas = s.data.areas || [];
@@ -1419,13 +1472,15 @@
       const b = el('div', 'bp-block', die);
       if (it.area) b.style.gridArea = it.area;
       b.style.setProperty('--bp-c', color);
+      makeSiliconPattern(b, i, isLight || isEditorial, color);
       el('div', 'bp-block-badge', b, it.badge || `UNIT ${String(i + 1).padStart(2, '0')}`);
       el('div', 'bp-block-name', b, it.label || '');
       return { node: b, it, color };
     });
 
     const leaderSvg = svgEl('svg', { class: 'bp-leader-svg' }, layout);
-    const leaderLine = svgEl('path', { fill: 'none', stroke: palette[0], 'stroke-width': '2', 'stroke-linecap': 'round' }, leaderSvg);
+    const leaderGlow = svgEl('path', { fill: 'none', stroke: palette[0], 'stroke-width': '5', opacity: '0.25', 'stroke-linecap': 'round' }, leaderSvg);
+    const leaderLine = svgEl('path', { fill: 'none', stroke: palette[0], 'stroke-width': '1.8', 'stroke-linecap': 'round' }, leaderSvg);
     const leaderDot = svgEl('circle', { r: '5', fill: palette[0] }, leaderSvg);
 
     const detail = el('div', 'bp-detail', layout);
@@ -1436,7 +1491,7 @@
     const dSpecs = el('div', 'bp-detail-specs', detail);
 
     const stepSpan = Math.max(0.9, (s.duration - 0.6) / Math.max(1, items.length));
-    const times = s.itemAt && s.itemAt.length ? s.itemAt : items.map((_, i) => 0.35 + i * stepSpan);
+    const times = s.itemAt && s.itemAt.length ? s.itemAt : items.map((_, i) => 0.32 + i * stepSpan);
     let lastActive = -1;
 
     return (lt) => {
@@ -1445,7 +1500,7 @@
         head.style.opacity = String(hp);
         head.style.transform = `translateY(${(1 - hp) * 14}px)`;
       }
-      const dieQ = spring(lt - 0.1, 0.55);
+      const dieQ = spring(lt - 0.08, 0.55);
       die.style.opacity = String(clamp(lt / 0.25, 0, 1));
       die.style.transform = `scale(${0.92 + 0.08 * dieQ})`;
 
@@ -1453,12 +1508,12 @@
       times.forEach((t, i) => { if (lt >= t) k = i; });
       k = clamp(k, 0, Math.max(0, blocks.length - 1));
       const since = lt - (times[k] ?? 0);
-      const u = kease(clamp(since / 0.35, 0, 1));
+      const u = kease(clamp(since / 0.36, 0, 1));
 
       blocks.forEach((b, i) => {
         const isAct = i === k;
         b.node.classList.toggle('active', isAct);
-        b.node.style.opacity = String(isAct ? 1 : 0.34);
+        b.node.style.opacity = String(isAct ? 1 : 0.72);
       });
 
       const cur = blocks[k];
@@ -1479,24 +1534,26 @@
         specs.forEach((line) => el('div', 'bp-spec-line', dSpecs, line));
       }
       detail.style.opacity = String(clamp(since / 0.2, 0, 1));
-      detail.style.transform = `translateY(${(1 - spring(since, 0.42)) * 18}px)`;
+      detail.style.transform = `translateY(${(1 - spring(since, 0.42)) * 16}px)`;
 
-      // Compute crisp SVG hairline leader from active block to detail callout
       const lr = layout.getBoundingClientRect();
       const br = cur.node.getBoundingClientRect();
       const dr = detail.getBoundingClientRect();
       if (lr.width > 10 && br.width > 4) {
         const x1 = br.right - lr.left + 4;
         const y1 = br.top + br.height / 2 - lr.top;
-        const x2 = dr.left - lr.left - 8;
-        const y2 = dr.top + dr.height * 0.38 - lr.top;
-        const mx = x1 + (x2 - x1) * 0.55;
+        const x2 = dr.left - lr.left - 10;
+        const y2 = dr.top + dr.height * 0.34 - lr.top;
+        const mx = x1 + (x2 - x1) * 0.52;
         const dPath = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y2.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
         const len = Math.abs(mx - x1) + Math.abs(y2 - y1) + Math.abs(x2 - mx) + 2;
-        leaderLine.setAttribute('d', dPath);
-        leaderLine.setAttribute('stroke', cur.color);
-        leaderLine.setAttribute('stroke-dasharray', len.toFixed(1));
-        leaderLine.setAttribute('stroke-dashoffset', (len * (1 - u)).toFixed(1));
+        for (const pEl of [leaderGlow, leaderLine]) {
+          pEl.setAttribute('d', dPath);
+          pEl.setAttribute('stroke', cur.color);
+          pEl.setAttribute('stroke-dasharray', len.toFixed(1));
+          pEl.setAttribute('stroke-dashoffset', (len * (1 - u)).toFixed(1));
+        }
+        leaderGlow.setAttribute('opacity', isEditorial ? '0' : '0.26');
         leaderDot.setAttribute('cx', x1.toFixed(1));
         leaderDot.setAttribute('cy', y1.toFixed(1));
         leaderDot.setAttribute('fill', cur.color);
@@ -1505,61 +1562,88 @@
     };
   }
 
-  /* ── 3. Routing: Private Cloud Compute Decision Gate + Branches ───────── */
+  /* ── 3. Routing: Private Cloud Compute Constellation + Aura Gate ──────── */
   function motionRouting(root, s) {
-    const { isDark, palette } = setupMotionSurface(root, s, false);
+    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false);
+
+    // Full-bleed WWDC24 Private Cloud Compute constellation mesh backdrop
+    if (!isEditorial) {
+      const mesh = svgEl('svg', { class: 'rt-mesh-svg', viewBox: '0 0 1280 720', preserveAspectRatio: 'xMidYMid slice' }, root);
+      let seed = 42;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const pts = [];
+      for (let i = 0; i < 64; i++) {
+        const x = rnd() * 1280;
+        const y = rnd() * 720;
+        // Leave calm breathing room around center aura
+        if (Math.hypot((x - 560) / 210, (y - 390) / 180) < 0.85) continue;
+        pts.push([x, y]);
+      }
+      const lineCol = isDark ? 'rgba(255,255,255,0.085)' : 'rgba(15,23,42,0.075)';
+      const dotCol = isDark ? 'rgba(255,255,255,0.24)' : 'rgba(15,23,42,0.22)';
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
+          if (d < 165) {
+            svgEl('line', {
+              x1: pts[i][0].toFixed(1), y1: pts[i][1].toFixed(1),
+              x2: pts[j][0].toFixed(1), y2: pts[j][1].toFixed(1),
+              stroke: lineCol, 'stroke-width': '1',
+            }, mesh);
+          }
+        }
+      }
+      pts.forEach(([x, y]) => svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: '2.2', fill: dotCol }, mesh));
+    }
+
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s);
     const canvas = el('div', 'rt-canvas', stage);
     const svg = svgEl('svg', { class: 'rt-svg' }, canvas);
 
-    // Input node
-    const inpSpec = s.data.input || { label: 'Incoming Request', sub: 'Context + prompt payload', icon: 'terminal' };
+    const inpSpec = s.data.input || { label: 'User Request', sub: 'Context + prompt payload', icon: 'terminal' };
     const inNode = el('div', 'rt-node', canvas);
-    const inIc = el('div', 'rt-glyph', inNode);
-    maskIcon(inIc, inpSpec.icon || 'terminal');
+    makeSquircle(inNode, inpSpec.icon || 'terminal', palette[0]);
     el('div', 'rt-branch-title', inNode, inpSpec.label);
     if (inpSpec.sub) el('div', 'rt-branch-sub', inNode, inpSpec.sub);
 
-    // Decision gate node
-    const gateSpec = s.data.gate || { label: 'Policy Gate', sub: 'Zero-retention check', icon: 'shield' };
+    const gateSpec = s.data.gate || { label: 'On-Device Gate', sub: 'Zero-retention policy check', icon: 'shield' };
     const gate = el('div', 'rt-gate', canvas);
-    const ring = el('div', 'rt-gate-ring', gate);
-    const gIc = el('div', 'rt-glyph', ring);
+    const aura = el('div', 'rt-gate-aura', gate);
+    const core = el('div', 'rt-gate-core', aura);
+    const gIc = el('div', 'rt-glyph', core);
     maskIcon(gIc, gateSpec.icon || 'shield');
     el('div', 'rt-branch-title', gate, gateSpec.label);
     if (gateSpec.sub) el('div', 'rt-branch-sub', gate, gateSpec.sub);
 
-    // Destination branches
     const branchCol = el('div', 'rt-branches', canvas);
     const items = s.data.items || [];
     const branches = items.map((it, i) => {
       const color = it.color || palette[i % palette.length];
       const card = el('div', 'rt-branch', branchCol);
       card.style.setProperty('--rt-c', color);
-      const icBox = el('div', 'rt-branch-ic', card);
-      const ic = el('div', 'rt-glyph', icBox);
-      maskIcon(ic, (s.icons && s.icons[i]) || it.icon || 'check');
+      makeSquircle(card, (s.icons && s.icons[i]) || it.icon || 'check', color);
       const body = el('div', 'rt-branch-body', card);
       el('div', 'rt-branch-title', body, it.label || '');
       if (it.sub) el('div', 'rt-branch-sub', body, it.sub);
       if (it.badge) el('span', 'rt-badge', card, it.badge);
+      const glowEl = svgEl('path', { fill: 'none', stroke: color, 'stroke-width': '8', opacity: '0.18', 'stroke-linecap': 'round' }, svg);
       const pathEl = svgEl('path', { fill: 'none', stroke: color, 'stroke-width': '2.6', 'stroke-linecap': 'round' }, svg);
-      const pulseEl = svgEl('circle', { r: '6', fill: color, opacity: '0' }, svg);
-      return { card, color, pathEl, pulseEl };
+      const pulseEl = svgEl('circle', { r: '6', fill: '#ffffff', stroke: color, 'stroke-width': '3', opacity: '0' }, svg);
+      return { card, color, glowEl, pathEl, pulseEl };
     });
 
     const inPath = svgEl('path', {
       fill: 'none',
-      stroke: isDark ? 'rgba(255,255,255,0.4)' : 'rgba(29,29,31,0.28)',
-      'stroke-width': '2.6',
+      stroke: isDark ? 'rgba(255,255,255,0.45)' : 'rgba(29,29,31,0.3)',
+      'stroke-width': '2.5',
       'stroke-linecap': 'round',
     }, svg);
-    const inPulse = svgEl('circle', { r: '6', fill: palette[0], opacity: '0' }, svg);
+    const inPulse = svgEl('circle', { r: '6', fill: '#ffffff', stroke: palette[0], 'stroke-width': '3', opacity: '0' }, svg);
 
     const times = s.itemAt && s.itemAt.length === items.length
       ? s.itemAt
-      : items.map((_, i) => 0.95 + i * 0.42);
+      : items.map((_, i) => 0.9 + i * 0.4);
 
     const evalCubic = (p0, p1, p2, p3, u) => {
       const m = 1 - u;
@@ -1575,17 +1659,17 @@
         head.style.opacity = String(hp);
         head.style.transform = `translateY(${(1 - hp) * 14}px)`;
       }
-      const inQ = spring(lt - 0.14, 0.46);
-      inNode.style.opacity = String(clamp((lt - 0.14) / 0.18, 0, 1));
+      const inQ = spring(lt - 0.12, 0.46);
+      inNode.style.opacity = String(clamp((lt - 0.12) / 0.18, 0, 1));
       inNode.style.transform = `translateX(${(1 - inQ) * -28}px)`;
 
-      const gQ = spring(lt - 0.52, 0.48);
-      gate.style.opacity = String(clamp((lt - 0.52) / 0.2, 0, 1));
+      const gQ = spring(lt - 0.48, 0.48);
+      gate.style.opacity = String(clamp((lt - 0.48) / 0.2, 0, 1));
       gate.style.transform = `scale(${0.86 + 0.14 * gQ})`;
 
       const cr = canvas.getBoundingClientRect();
       const ir = inNode.getBoundingClientRect();
-      const gr = ring.getBoundingClientRect();
+      const gr = core.getBoundingClientRect();
       if (cr.width > 10 && ir.width > 4 && gr.width > 4) {
         const ix = ir.right - cr.left;
         const iy = ir.top + ir.height / 2 - cr.top;
@@ -1593,17 +1677,17 @@
         const gxR = gr.right - cr.left;
         const gy = gr.top + gr.height / 2 - cr.top;
         const lenIn = Math.max(10, Math.hypot(gxL - ix, gy - iy));
-        const inP = kease(clamp((lt - 0.34) / 0.38, 0, 1));
+        const inP = kease(clamp((lt - 0.32) / 0.38, 0, 1));
         inPath.setAttribute('d', `M ${ix.toFixed(1)} ${iy.toFixed(1)} L ${gxL.toFixed(1)} ${gy.toFixed(1)}`);
         inPath.setAttribute('stroke-dasharray', lenIn.toFixed(1));
         inPath.setAttribute('stroke-dashoffset', (lenIn * (1 - inP)).toFixed(1));
-        const pIn = clamp((lt - 0.34) / 0.42, 0, 1);
+        const pIn = clamp((lt - 0.32) / 0.42, 0, 1);
         inPulse.setAttribute('cx', (ix + (gxL - ix) * pIn).toFixed(1));
         inPulse.setAttribute('cy', (iy + (gy - iy) * pIn).toFixed(1));
         inPulse.setAttribute('opacity', String(pIn > 0.02 && pIn < 0.98 ? 1 : 0));
 
         branches.forEach((b, i) => {
-          const t0 = times[i] ?? (0.95 + i * 0.42);
+          const t0 = times[i] ?? (0.9 + i * 0.4);
           const bq = spring(lt - t0, 0.46);
           b.card.style.opacity = String(clamp((lt - t0) / 0.2, 0, 1));
           b.card.style.transform = `translateX(${(1 - bq) * 26}px)`;
@@ -1611,14 +1695,17 @@
           const br = b.card.getBoundingClientRect();
           const bx = br.left - cr.left;
           const by = br.top + br.height / 2 - cr.top;
-          const cx1 = gxR + (bx - gxR) * 0.52;
-          const cx2 = gxR + (bx - gxR) * 0.48;
+          const cx1 = gxR + (bx - gxR) * 0.54;
+          const cx2 = gxR + (bx - gxR) * 0.46;
           const dStr = `M ${gxR.toFixed(1)} ${gy.toFixed(1)} C ${cx1.toFixed(1)} ${gy.toFixed(1)}, ${cx2.toFixed(1)} ${by.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}`;
-          const approxLen = Math.hypot(bx - gxR, by - gy) * 1.2 + 20;
+          const approxLen = Math.hypot(bx - gxR, by - gy) * 1.2 + 24;
           const drawP = kease(clamp((lt - (t0 - 0.22)) / 0.44, 0, 1));
-          b.pathEl.setAttribute('d', dStr);
-          b.pathEl.setAttribute('stroke-dasharray', approxLen.toFixed(1));
-          b.pathEl.setAttribute('stroke-dashoffset', (approxLen * (1 - drawP)).toFixed(1));
+          for (const pEl of [b.glowEl, b.pathEl]) {
+            pEl.setAttribute('d', dStr);
+            pEl.setAttribute('stroke-dasharray', approxLen.toFixed(1));
+            pEl.setAttribute('stroke-dashoffset', (approxLen * (1 - drawP)).toFixed(1));
+          }
+          b.glowEl.setAttribute('opacity', isEditorial ? '0' : '0.18');
 
           const pulseU = clamp((lt - (t0 - 0.16)) / 0.48, 0, 1);
           const [px, py] = evalCubic([gxR, gy], [cx1, gy], [cx2, by], [bx, by], kease(pulseU));
@@ -1632,31 +1719,46 @@
 
   /* ── 4. Curve: Apple Silicon 2-Axis Performance-per-Watt Efficiency ───── */
   function motionCurve(root, s) {
-    const { isDark, palette } = setupMotionSurface(root, s, false);
+    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false);
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s);
     const box = el('div', 'crv-box', stage);
-    const svg = svgEl('svg', { class: 'crv-svg', viewBox: '0 0 1120 560' }, box);
+    const svg = svgEl('svg', { class: 'crv-svg', viewBox: '0 0 1160 560' }, box);
     const defs = svgEl('defs', null, svg);
     const gid = `crv${bentoSeq++}`;
 
-    const padL = 110, padR = 160, padT = 40, padB = 82;
-    const plotW = 1120 - padL - padR;
+    // Soft curve glow filter for non-editorial modes
+    const filt = svgEl('filter', { id: `${gid}-glow`, x: '-15%', y: '-15%', width: '130%', height: '130%' }, defs);
+    svgEl('feGaussianBlur', { stdDeviation: '5', result: 'blur' }, filt);
+    const fm = svgEl('feMerge', null, filt);
+    svgEl('feMergeNode', { in: 'blur' }, fm);
+    svgEl('feMergeNode', { in: 'SourceGraphic' }, fm);
+
+    const padL = 112, padR = 175, padT = 36, padB = 82;
+    const plotW = 1160 - padL - padR;
     const plotH = 560 - padT - padB;
     const mapX = (nx) => padL + clamp(nx, 0, 1) * plotW;
     const mapY = (ny) => padT + (1 - clamp(ny, 0, 1)) * plotH;
 
-    // Subtle horizontal gridlines + L-axes
-    const axisColor = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(29,29,31,0.32)';
-    const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(29,29,31,0.08)';
-    [0.25, 0.5, 0.75, 1.0].forEach((f) => {
+    const axisColor = isDark ? 'rgba(255,255,255,0.34)' : 'rgba(29,29,31,0.36)';
+    const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(29,29,31,0.075)';
+    [0.25, 0.5, 0.75, 1.0].forEach((f, idx) => {
       const y = mapY(f);
-      svgEl('line', { x1: padL, y1: y.toFixed(1), x2: padL + plotW, y2: y.toFixed(1), stroke: gridColor, 'stroke-width': '1', 'stroke-dasharray': '5 6' }, svg);
+      svgEl('line', { x1: padL, y1: y.toFixed(1), x2: padL + plotW, y2: y.toFixed(1), stroke: gridColor, 'stroke-width': '1', 'stroke-dasharray': '4 6' }, svg);
+      const t = svgEl('text', { x: padL - 14, y: (y + 4).toFixed(1), 'text-anchor': 'end', class: 'crv-tick' }, svg);
+      t.textContent = String((idx + 1) * 30);
     });
+    [0, 0.25, 0.5, 0.75, 1.0].forEach((f, idx) => {
+      const x = mapX(f);
+      svgEl('line', { x1: x.toFixed(1), y1: padT + plotH, x2: x.toFixed(1), y2: padT + plotH + 6, stroke: axisColor, 'stroke-width': '1.5' }, svg);
+      const t = svgEl('text', { x: x.toFixed(1), y: (padT + plotH + 24).toFixed(1), 'text-anchor': 'middle', class: 'crv-tick' }, svg);
+      t.textContent = String(idx * 10);
+    });
+
     svgEl('line', { x1: padL, y1: padT, x2: padL, y2: padT + plotH, stroke: axisColor, 'stroke-width': '2' }, svg);
     svgEl('line', { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH, stroke: axisColor, 'stroke-width': '2' }, svg);
 
-    const xLbl = svgEl('text', { x: padL + plotW / 2, y: 560 - 20, 'text-anchor': 'middle', class: 'crv-axis-label' }, svg);
+    const xLbl = svgEl('text', { x: padL + plotW / 2, y: 560 - 16, 'text-anchor': 'middle', class: 'crv-axis-label' }, svg);
     xLbl.textContent = s.data.xAxis || 'Power consumption (watts)';
     const yLbl = svgEl('text', {
       x: 34, y: padT + plotH / 2, 'text-anchor': 'middle',
@@ -1665,8 +1767,8 @@
     }, svg);
     yLbl.textContent = s.data.yAxis || 'Relative performance';
 
-    const defaultHero = [[0.08, 0.34], [0.16, 0.62], [0.26, 0.80], [0.38, 0.91], [0.50, 0.96]];
-    const defaultBase = [[0.20, 0.24], [0.35, 0.44], [0.52, 0.60], [0.70, 0.72], [0.88, 0.80]];
+    const defaultHero = [[0.08, 0.34], [0.16, 0.64], [0.26, 0.82], [0.36, 0.93], [0.45, 0.98]];
+    const defaultBase = [[0.18, 0.24], [0.34, 0.44], [0.50, 0.60], [0.68, 0.72], [0.86, 0.80]];
     const items = (s.data.items && s.data.items.length ? s.data.items : [
       { label: 'Our Engine', featured: true, points: defaultHero },
       { label: 'Baseline', points: defaultBase },
@@ -1713,33 +1815,37 @@
       let stroke = isDark ? 'rgba(255,255,255,0.42)' : 'rgba(29,29,31,0.42)';
       let area = null;
       if (isHero) {
-        const lg = svgEl('linearGradient', { id: `${gid}-stroke-${i}`, x1: '0%', y1: '100%', x2: '100%', y2: '0%' }, defs);
-        svgEl('stop', { offset: '0%', 'stop-color': cA }, lg);
-        svgEl('stop', { offset: '100%', 'stop-color': cB }, lg);
-        stroke = `url(#${gid}-stroke-${i})`;
-        const ag = svgEl('linearGradient', { id: `${gid}-area-${i}`, x1: '0%', y1: '0%', x2: '0%', y2: '100%' }, defs);
-        svgEl('stop', { offset: '0%', 'stop-color': cA, 'stop-opacity': isDark ? '0.26' : '0.18' }, ag);
-        svgEl('stop', { offset: '100%', 'stop-color': cA, 'stop-opacity': '0' }, ag);
-        const areaD = `${d} L ${end[0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
-        area = svgEl('path', { d: areaD, fill: `url(#${gid}-area-${i})`, opacity: '0' }, svg);
+        if (isEditorial) {
+          stroke = cA;
+        } else {
+          const lg = svgEl('linearGradient', { id: `${gid}-stroke-${i}`, x1: '0%', y1: '100%', x2: '100%', y2: '0%' }, defs);
+          svgEl('stop', { offset: '0%', 'stop-color': cA }, lg);
+          svgEl('stop', { offset: '100%', 'stop-color': cB }, lg);
+          stroke = `url(#${gid}-stroke-${i})`;
+          const ag = svgEl('linearGradient', { id: `${gid}-area-${i}`, x1: '0%', y1: '0%', x2: '0%', y2: '100%' }, defs);
+          svgEl('stop', { offset: '0%', 'stop-color': cA, 'stop-opacity': isDark ? '0.3' : '0.2' }, ag);
+          svgEl('stop', { offset: '100%', 'stop-color': cA, 'stop-opacity': '0' }, ag);
+          const areaD = `${d} L ${end[0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+          area = svgEl('path', { d: areaD, fill: `url(#${gid}-area-${i})`, opacity: '0' }, svg);
+        }
       }
       const path = svgEl('path', {
         d, fill: 'none', stroke,
-        'stroke-width': isHero ? '5.5' : '3.2',
+        'stroke-width': isHero ? '6.5' : '3.4',
         'stroke-linecap': 'round',
+        ...(isHero && !isEditorial ? { filter: `url(#${gid}-glow)` } : {}),
       }, svg);
-      const dot = isHero ? svgEl('circle', { cx: end[0].toFixed(1), cy: end[1].toFixed(1), r: '6', fill: cB, opacity: '0' }, svg) : null;
+      const dot = isHero ? svgEl('circle', { cx: end[0].toFixed(1), cy: end[1].toFixed(1), r: '7', fill: '#ffffff', stroke: isEditorial ? cA : cB, 'stroke-width': '3.5', opacity: '0' }, svg) : null;
       const lbl = svgEl('text', {
-        x: (end[0] + 14).toFixed(1),
-        y: (end[1] + 6).toFixed(1),
+        x: (isHero ? end[0] - 4 : end[0] + 18).toFixed(1),
+        y: (isHero ? end[1] - 18 : end[1] + 7).toFixed(1),
         class: `crv-curve-label${isHero ? '' : ' muted'}`,
         opacity: '0',
       }, svg);
       lbl.textContent = it.label || '';
-      return { path, area, dot, lbl, isHero, pts, at: isHero ? 0.72 : 0.28 };
+      return { path, area, dot, lbl, isHero, pts, at: isHero ? 0.65 : 0.25 };
     });
 
-    // Optional Apple-style dotted delta drop-line + hero multiplier callout
     let calloutG = null;
     let calloutLine = null;
     if (s.data.callout && curves.length >= 2) {
@@ -1750,19 +1856,19 @@
       const yTop = mapY(sampleCurveY(heroC.pts, cxNorm));
       const yBot = mapY(sampleCurveY(baseC.pts, cxNorm));
       calloutLine = svgEl('line', {
-        x1: cxPx.toFixed(1), y1: yTop.toFixed(1),
-        x2: cxPx.toFixed(1), y2: yBot.toFixed(1),
-        stroke: isDark ? 'rgba(255,255,255,0.65)' : 'rgba(29,29,31,0.55)',
+        x1: cxPx.toFixed(1), y1: (yTop + 8).toFixed(1),
+        x2: cxPx.toFixed(1), y2: (yBot - 6).toFixed(1),
+        stroke: isDark ? 'rgba(255,255,255,0.68)' : 'rgba(29,29,31,0.58)',
         'stroke-width': '2.4',
-        'stroke-dasharray': '5 6',
+        'stroke-dasharray': '4 6',
         opacity: '0',
       }, svg);
       calloutG = svgEl('g', { opacity: '0' }, svg);
-      const midY = yTop + (yBot - yTop) * 0.36;
-      const valTxt = svgEl('text', { x: (cxPx + 18).toFixed(1), y: midY.toFixed(1), class: 'crv-callout-val' }, calloutG);
+      const midY = yTop + (yBot - yTop) * 0.38;
+      const valTxt = svgEl('text', { x: (cxPx + 20).toFixed(1), y: midY.toFixed(1), class: 'crv-callout-val' }, calloutG);
       valTxt.textContent = s.data.callout.value;
       if (s.data.callout.label) {
-        const subTxt = svgEl('text', { x: (cxPx + 18).toFixed(1), y: (midY + 26).toFixed(1), class: 'crv-callout-sub' }, calloutG);
+        const subTxt = svgEl('text', { x: (cxPx + 20).toFixed(1), y: (midY + 23).toFixed(1), class: 'crv-callout-sub' }, calloutG);
         subTxt.textContent = s.data.callout.label;
       }
     }
@@ -1791,14 +1897,14 @@
         c.lbl.setAttribute('opacity', String(endA));
       });
       if (calloutLine && calloutG) {
-        const ca = kease(clamp((lt - 1.5) / 0.45, 0, 1));
+        const ca = kease(clamp((lt - 1.45) / 0.45, 0, 1));
         calloutLine.setAttribute('opacity', String(ca));
         calloutG.setAttribute('opacity', String(ca));
       }
     };
   }
 
-  /* ── 5. Layers: Exploded Isometric Architecture Stack ─────────────────── */
+  /* ── 5. Layers: 3D Extruded Isometric Liquid Glass Stack ──────────────── */
   function motionLayers(root, s) {
     const { palette } = setupMotionSurface(root, s, false);
     const stage = el('div', 'ak-stage', root);
@@ -1814,12 +1920,14 @@
       const plane = el('div', 'lay-plane', isoStage);
       plane.style.setProperty('--lay-c', color);
       plane.style.zIndex = String(items.length - i);
-      el('div', 'lay-plane-num', plane, it.badge || `L${String(items.length - i).padStart(2, '0')}`);
+      const top = el('div', 'lay-plane-top', plane);
+      el('div', 'lay-plane-num', top, it.badge || `L${String(items.length - i).padStart(2, '0')}`);
+      el('div', 'lay-plane-dot', top);
       el('div', 'lay-plane-label', plane, it.label || '');
 
       const card = el('div', 'lay-item', rail);
       card.style.setProperty('--lay-c', color);
-      el('div', 'lay-item-num', card, it.badge || String(i + 1).padStart(2, '0'));
+      el('div', 'lay-item-pill', card, it.badge || String(i + 1).padStart(2, '0'));
       const body = el('div', '', card);
       el('div', 'lay-item-title', body, it.label || '');
       if (it.sub) el('div', 'lay-item-sub', body, it.sub);
@@ -1835,9 +1943,9 @@
         head.style.opacity = String(hp);
         head.style.transform = `translateY(${(1 - hp) * 14}px)`;
       }
-      const explode = kease(clamp((lt - 0.25) / 0.72, 0, 1));
-      const baseGap = H * 0.018;
-      const openGap = H * (items.length >= 5 ? 0.08 : 0.102);
+      const explode = kease(clamp((lt - 0.22) / 0.72, 0, 1));
+      const baseGap = H * 0.02;
+      const openGap = H * (items.length >= 5 ? 0.084 : 0.106);
       const gap = baseGap + (openGap - baseGap) * explode;
       const mid = (planes.length - 1) / 2;
 
@@ -1846,23 +1954,23 @@
 
       planes.forEach((p, i) => {
         const isAct = activeIdx === i;
-        const lift = isAct ? -H * 0.014 : 0;
+        const lift = isAct ? -H * 0.016 : 0;
         const dy = (i - mid) * gap + lift;
-        const arrive = clamp((lt - (0.08 + i * 0.06)) / 0.2, 0, 1);
-        const dim = activeIdx < 0 ? 1 : (isAct ? 1 : 0.46);
+        const arrive = clamp((lt - (0.06 + i * 0.06)) / 0.2, 0, 1);
+        const dim = activeIdx < 0 ? 1 : (isAct ? 1 : 0.52);
         p.plane.classList.toggle('active', isAct);
         p.plane.style.opacity = String(arrive * dim);
-        p.plane.style.transform = `translateY(${dy.toFixed(1)}px) rotateX(55deg) rotateZ(-36deg) scale(${isAct ? 1.04 : 1})`;
+        p.plane.style.transform = `translateY(${dy.toFixed(1)}px) rotateX(55deg) rotateZ(-36deg) scale(${isAct ? 1.05 : 1})`;
 
-        const cardArrive = spring(lt - (0.35 + i * 0.09), 0.48);
+        const cardArrive = spring(lt - (0.32 + i * 0.09), 0.48);
         p.card.classList.toggle('active', isAct);
-        p.card.style.opacity = String(clamp((lt - (0.35 + i * 0.09)) / 0.2, 0, 1) * (activeIdx < 0 ? 1 : (isAct ? 1 : 0.5)));
-        p.card.style.transform = `translateX(${((1 - cardArrive) * 26 + (isAct ? -8 : 0)).toFixed(1)}px)`;
+        p.card.style.opacity = String(clamp((lt - (0.32 + i * 0.09)) / 0.2, 0, 1) * (activeIdx < 0 ? 1 : (isAct ? 1 : 0.54)));
+        p.card.style.transform = `translateX(${((1 - cardArrive) * 26 + (isAct ? -10 : 0)).toFixed(1)}px)`;
       });
     };
   }
 
-  /* ── 6. Reflow: WWDC25 Grid-to-Subset Radial Narrowing ────────────────── */
+  /* ── 6. Reflow: WWDC25 Liquid Glass Grid-to-Subset Narrowing ──────────── */
   function motionReflow(root, s) {
     const { palette } = setupMotionSurface(root, s, false);
     const stage = el('div', 'ak-stage', root);
@@ -1871,36 +1979,33 @@
     const items = s.data.items || [];
     const W = film.canvas.width;
     const H = film.canvas.height;
-    const fieldW = W * 0.88;
-    const fieldH = H * (film.subtitleSafeZone ? 0.56 : 0.64);
+    const fieldW = W * 0.876;
+    const fieldH = H * (film.subtitleSafeZone ? 0.56 : 0.65);
 
     const cols = items.length <= 6 ? 3 : items.length <= 8 ? 4 : items.length <= 12 ? 4 : 5;
     const rows = Math.max(1, Math.ceil(items.length / cols));
-    const tileS = Math.min(H * 0.145, (fieldW * 0.72) / cols, (fieldH * 0.76) / rows);
+    const tileS = Math.min(H * 0.148, (fieldW * 0.72) / cols, (fieldH * 0.76) / rows);
     const gapX = tileS * 0.55;
     const gapY = tileS * 0.56;
     const gridW = cols * tileS + (cols - 1) * gapX;
     const gridH = rows * tileS + (rows - 1) * gapY;
     const gx0 = (fieldW - gridW) / 2;
-    const gy0 = (fieldH - gridH) / 2 - H * 0.015;
+    const gy0 = (fieldH - gridH) / 2 - H * 0.012;
 
     const keepers = items.map((it, i) => (it.keep ? i : -1)).filter((i) => i >= 0);
     const keepList = keepers.length ? keepers : items.slice(0, Math.min(3, items.length)).map((_, i) => i);
-    const keepScale = 1.48;
+    const keepScale = 1.56;
     const heroS = tileS * keepScale;
-    const heroGap = heroS * 0.55;
+    const heroGap = heroS * 0.58;
     const heroTotalW = keepList.length * heroS + (keepList.length - 1) * heroGap;
     const hx0 = (fieldW - heroTotalW) / 2;
-    const hy0 = (fieldH - heroS) / 2 - H * 0.03;
+    const hy0 = (fieldH - heroS) / 2 - H * 0.032;
 
     const nodes = items.map((it, i) => {
       const color = it.color || palette[i % palette.length];
       const t = el('div', 'rfl-tile', field);
       t.style.width = `${tileS}px`;
-      t.style.setProperty('--rfl-c', color);
-      const box = el('div', 'rfl-box', t);
-      const ic = el('div', 'rfl-icon', box);
-      maskIcon(ic, (s.icons && s.icons[i]) || it.icon || 'sparkles');
+      makeSquircle(t, (s.icons && s.icons[i]) || it.icon || 'sparkles', color);
       const lab = el('div', 'rfl-label', t, it.label || '');
       const sub = it.sub ? el('div', 'rfl-sub', t, it.sub) : null;
 
@@ -1927,11 +2032,11 @@
         head.style.transform = `translateY(${(1 - hp) * 14}px)`;
       }
       const nar = kease(clamp((lt - narrowAt) / 0.55, 0, 1));
-      const subP = clamp((lt - narrowAt - 0.35) / 0.32, 0, 1);
+      const subP = clamp((lt - narrowAt - 0.32) / 0.32, 0, 1);
 
       for (const n of nodes) {
-        const arrive = clamp((lt - (0.08 + n.i * 0.035)) / 0.22, 0, 1);
-        const arQ = spring(lt - (0.08 + n.i * 0.035), 0.44);
+        const arrive = clamp((lt - (0.06 + n.i * 0.032)) / 0.22, 0, 1);
+        const arQ = spring(lt - (0.06 + n.i * 0.032), 0.44);
         if (n.keep) {
           const x = n.x0 + (n.tx - n.x0) * nar;
           const y = n.y0 + (n.ty - n.y0) * nar;
@@ -1981,7 +2086,7 @@
 
     const hasStaticActive = typeof s.data.active === 'number';
     const stepSpan = Math.max(0.7, (s.duration - 0.5) / Math.max(1, items.length));
-    const times = s.itemAt && s.itemAt.length ? s.itemAt : items.map((_, i) => 0.35 + i * stepSpan);
+    const times = s.itemAt && s.itemAt.length ? s.itemAt : items.map((_, i) => 0.32 + i * stepSpan);
 
     return (lt) => {
       if (kicker) kicker.style.opacity = String(smooth(lt / 0.3));
@@ -1990,23 +2095,27 @@
         times.forEach((t, i) => { if (lt >= t) activeIdx = i; });
       }
       rows.forEach((r, i) => {
-        const arrive = clamp((lt - (0.06 + i * 0.07)) / 0.24, 0, 1);
-        const q = spring(lt - (0.06 + i * 0.07), 0.48);
+        const arrive = clamp((lt - (0.05 + i * 0.065)) / 0.24, 0, 1);
+        const q = spring(lt - (0.05 + i * 0.065), 0.48);
         const isAct = activeIdx === i;
-        const op = activeIdx < 0 ? 1 : (isAct ? 1 : 0.28);
+        const op = activeIdx < 0 ? 1 : (isAct ? 1 : 0.26);
         r.row.style.opacity = String(arrive * op);
-        r.row.style.transform = `translateY(${(1 - q) * 22}px) scale(${isAct ? 1.06 : 0.98})`;
+        r.row.style.transform = `translateY(${(1 - q) * 20}px) scale(${isAct ? 1.07 : 0.97})`;
         r.row.style.color = isAct && !items[i].display ? r.color : '';
       });
     };
   }
 
-  /* ── 8. RSVP: Rapid Center-Locked Kinetic Verb Chain ──────────────────── */
+  /* ── 8. RSVP: WWDC25 Luminous Bokeh Kinetic Verb Chain ────────────────── */
   function motionRsvp(root, s) {
     const palette = themePalette();
     const isEditorial = film.theme?.surfaceStyle === 'editorial';
     const baseDark = s.data.tone ? s.data.tone === 'dark' : film.theme?.mode === 'dark';
     const bg = el('div', 'rsvp-bg', root);
+    if (isEditorial) {
+      const bar = el('div', 'editorial-accent-bar', root);
+      el('span', 'ea-1', bar); el('span', 'ea-2', bar); el('span', 'ea-3', bar);
+    }
     const stage = el('div', 'rsvp-stage', root);
     const eyebrow = el('div', 'rsvp-eyebrow', stage, '');
     const word = el('div', 'rsvp-word', stage, '');
@@ -2025,23 +2134,59 @@
       if (lastK !== k) {
         lastK = k;
         const accent = it.color || palette[k % palette.length];
+        const accent2 = palette[(k + 1) % palette.length];
         const useAccentBg = it.tone === 'accent' || (!it.tone && k === items.length - 1 && items.length > 1);
         const darkBeat = it.tone ? it.tone === 'dark' : (useAccentBg ? true : (k % 2 === 1 ? !baseDark : baseDark));
-        if (useAccentBg) {
-          bg.style.background = accent;
-          word.style.color = '#ffffff';
-          eyebrow.style.color = 'rgba(255,255,255,0.85)';
-          sub.style.color = 'rgba(255,255,255,0.88)';
+        word.style.background = 'none';
+        word.style.webkitBackgroundClip = 'border-box';
+        word.style.backgroundClip = 'border-box';
+
+        if (isEditorial) {
+          if (useAccentBg) {
+            bg.style.background = accent;
+            word.style.color = '#ffffff';
+            eyebrow.style.color = 'rgba(255,255,255,0.85)';
+            sub.style.color = 'rgba(255,255,255,0.9)';
+          } else if (darkBeat) {
+            bg.style.background = '#171614';
+            word.style.color = '#F5F1E8';
+            eyebrow.style.color = accent;
+            sub.style.color = '#a8a29e';
+          } else {
+            bg.style.background = 'var(--brand-bg)';
+            word.style.color = 'var(--brand-ink)';
+            eyebrow.style.color = accent;
+            sub.style.color = 'var(--brand-ink-soft)';
+          }
+        } else if (useAccentBg) {
+          // Luminous WWDC25 bokeh-wash canvas with electric gradient display type (like Call Screening!)
+          if (baseDark) {
+            bg.style.background = `radial-gradient(62% 60% at 24% 20%, color-mix(in srgb, ${accent} 44%, transparent), transparent 64%), radial-gradient(58% 60% at 78% 82%, color-mix(in srgb, ${accent2} 36%, transparent), transparent 64%), #05070e`;
+            word.style.background = `linear-gradient(100deg, #ffffff 0%, color-mix(in srgb, ${accent} 42%, #ffffff) 60%, color-mix(in srgb, ${accent2} 52%, #ffffff) 100%)`;
+            word.style.webkitBackgroundClip = 'text';
+            word.style.backgroundClip = 'text';
+            word.style.color = 'transparent';
+            eyebrow.style.color = accent;
+            sub.style.color = 'rgba(241,245,249,0.82)';
+          } else {
+            bg.style.background = `radial-gradient(62% 58% at 18% 12%, color-mix(in srgb, ${accent} 28%, transparent), transparent 64%), radial-gradient(60% 56% at 84% 88%, color-mix(in srgb, ${accent2} 22%, transparent), transparent 64%), radial-gradient(55% 48% at 50% 50%, #ffffff 0%, #eef4fc 100%)`;
+            word.style.background = `linear-gradient(100deg, ${accent} 0%, ${accent2} 100%)`;
+            word.style.webkitBackgroundClip = 'text';
+            word.style.backgroundClip = 'text';
+            word.style.color = 'transparent';
+            eyebrow.style.color = accent;
+            sub.style.color = '#4b5563';
+          }
         } else if (darkBeat) {
-          bg.style.background = isEditorial ? '#171614' : '#090b10';
+          bg.style.background = `radial-gradient(62% 58% at 50% 42%, color-mix(in srgb, ${accent} 22%, #0c101b), #05070c 72%)`;
           word.style.color = '#f8fafc';
           eyebrow.style.color = accent;
           sub.style.color = '#94a3b8';
         } else {
-          bg.style.background = isEditorial ? 'var(--brand-bg)' : '#f5f5f7';
-          word.style.color = 'var(--brand-ink, #1d1d1f)';
+          bg.style.background = `radial-gradient(65% 60% at 50% 45%, #ffffff 0%, color-mix(in srgb, ${accent} 10%, #eef2f8) 100%)`;
+          word.style.color = '#1d1d1f';
           eyebrow.style.color = accent;
-          sub.style.color = 'var(--brand-ink-soft, #6e6e73)';
+          sub.style.color = '#6e6e73';
         }
         eyebrow.textContent = it.badge || '';
         eyebrow.style.display = it.badge ? 'block' : 'none';
@@ -2049,12 +2194,13 @@
         sub.textContent = it.sub || '';
         sub.style.display = it.sub ? 'block' : 'none';
       }
-      const punch = 1.055 - 0.055 * kease(clamp(local / 0.14, 0, 1));
-      stage.style.transform = `scale(${punch.toFixed(4)})`;
+      const q = spring(local, 0.24);
+      stage.style.transform = `scale(${(1.07 - 0.07 * q).toFixed(4)})`;
+      stage.style.filter = q < 0.96 ? `blur(${((1 - q) * 8).toFixed(1)}px)` : 'none';
     };
   }
 
-  /* ── 9. Showcase: WWDC25 Side-by-Side UI + Label OR Dual-Surface ──────── */
+  /* ── 9. Showcase: WWDC25 Sculpted Hardware + Airy Side Label / Dual ───── */
   function motionShowcase(root, s) {
     const { palette } = setupMotionSurface(root, s, false);
     const items = s.data.items || [];
@@ -2066,7 +2212,8 @@
       const color = it.color || palette[i % palette.length];
       const box = el('div', 'shw-surface', wrap);
       box.style.setProperty('--shw-c', color);
-      const frame = el('div', 'shw-frame', box);
+      const bezel = el('div', 'ak-bezel', box);
+      const frame = el('div', 'ak-bezel-inner', bezel);
       let mediaEl = null;
       const vid = s.videos && s.videos[i];
       const img = s.imgs && s.imgs[i];
@@ -2076,7 +2223,6 @@
         const im = el('img', '', frame);
         im.src = img.src;
       } else {
-        // Crisp procedural UI preview card when no media file is attached
         const mock = el('div', 'shw-mock', frame);
         const bar = el('div', 'shw-mock-bar', mock);
         el('span', 'shw-dot', bar); el('span', 'shw-dot', bar); el('span', 'shw-dot', bar);
@@ -2085,7 +2231,6 @@
         el('div', 'shw-mock-row accent', mc).style.width = '58%';
         el('div', 'shw-mock-row', mc).style.width = '86%';
         el('div', 'shw-mock-row', mc).style.width = '72%';
-        el('div', 'shw-mock-row', mc).style.width = '44%';
       }
       if (isDual && it.label) el('div', 'shw-surface-cap', box, it.label);
       return { box, mediaEl, vid };
@@ -2106,14 +2251,14 @@
       const right = buildSurface(items[1], 1);
       return (lt, layer) => {
         const pending = [];
-        const lq = spring(lt - 0.15, 0.5);
-        left.box.style.opacity = String(clamp((lt - 0.15) / 0.22, 0, 1));
+        const lq = spring(lt - 0.12, 0.52);
+        left.box.style.opacity = String(clamp((lt - 0.12) / 0.22, 0, 1));
         left.box.style.transform = `translateX(${(1 - lq) * -28}px)`;
-        const bp = kease(clamp((lt - 0.65) / 0.45, 0, 1));
+        const bp = kease(clamp((lt - 0.62) / 0.45, 0, 1));
         bLine.setAttribute('stroke-dashoffset', (90 * (1 - bp)).toFixed(1));
         bTip.setAttribute('opacity', String(clamp((bp - 0.65) / 0.35, 0, 1)));
-        const rq = spring(lt - 0.9, 0.5);
-        right.box.style.opacity = String(clamp((lt - 0.9) / 0.22, 0, 1));
+        const rq = spring(lt - 0.88, 0.52);
+        right.box.style.opacity = String(clamp((lt - 0.88) / 0.22, 0, 1));
         right.box.style.transform = `translateX(${(1 - rq) * 28}px)`;
         if (left.mediaEl && left.vid) pending.push(syncMedia(left.mediaEl, left.vid, lt, layer && layer._runtime));
         if (right.mediaEl && right.vid) pending.push(syncMedia(right.mediaEl, right.vid, lt, layer && layer._runtime));
@@ -2141,31 +2286,45 @@
     }
 
     return (lt, layer) => {
-      const sq = spring(lt - 0.12, 0.55);
-      surf.box.style.opacity = String(clamp((lt - 0.12) / 0.22, 0, 1));
-      surf.box.style.transform = `scale(${0.94 + 0.06 * sq})`;
-      const cq = spring(lt - 0.34, 0.5);
-      copy.style.opacity = String(clamp((lt - 0.34) / 0.22, 0, 1));
+      const sq = spring(lt - 0.1, 0.55);
+      surf.box.style.opacity = String(clamp((lt - 0.1) / 0.22, 0, 1));
+      surf.box.style.transform = `scale(${0.93 + 0.07 * sq})`;
+      const cq = spring(lt - 0.32, 0.5);
+      copy.style.opacity = String(clamp((lt - 0.32) / 0.22, 0, 1));
       copy.style.transform = `translateY(${(1 - cq) * 22}px)`;
       if (surf.mediaEl && surf.vid) return syncMedia(surf.mediaEl, surf.vid, lt, layer && layer._runtime);
       return undefined;
     };
   }
 
-  /* ── 11. Matrix: 3–4 Column Tier / Lineup Comparison ──────────────────── */
+  /* ── 11. Matrix: Apple Silicon Proportional Scale Tier Comparison ─────── */
   function motionMatrix(root, s) {
-    const { palette } = setupMotionSurface(root, s, false);
+    const { isEditorial, palette } = setupMotionSurface(root, s, false);
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s);
     const row = el('div', 'mtx-row', stage);
     const items = (s.data.items || []).slice(0, 4);
+    const H = film.canvas.height;
 
     const cols = items.map((it, i) => {
       const color = it.color || palette[i % palette.length];
       const col = el('div', `mtx-col${it.featured ? ' featured' : ''}`, row);
       col.style.setProperty('--mtx-c', color);
-      if (it.badge) el('div', 'mtx-badge', col, it.badge);
-      el('div', 'mtx-name', col, it.label || '');
+
+      // Proportional visual hardware/tier scale graphic (M3 → M3 Pro → M3 Max progression)
+      const embStage = el('div', 'mtx-emblem-stage', col);
+      const frac = items.length <= 1 ? 1 : i / (items.length - 1);
+      const chipW = Math.round(H * (0.095 + frac * 0.072));
+      const chipH = Math.round(H * (0.074 + frac * 0.048));
+      const chip = el('div', 'mtx-chip-vis', embStage);
+      chip.style.width = `${chipW}px`;
+      chip.style.height = `${chipH}px`;
+      if (!isEditorial) makeSiliconPattern(chip, i + 1, false);
+      el('span', 'mtx-chip-tag', chip, it.label || `T${i + 1}`);
+
+      const hRow = el('div', 'mtx-head-row', col);
+      el('div', 'mtx-name', hRow, it.label || '');
+      if (it.badge) el('span', 'mtx-badge', hRow, it.badge);
       if (it.metric || it.display) el('div', 'mtx-metric', col, it.metric || it.display);
       if (it.sub) el('div', 'mtx-sub', col, it.sub);
       if (Array.isArray(it.list) && it.list.length) {
@@ -2177,7 +2336,7 @@
 
     const times = s.itemAt && s.itemAt.length === items.length
       ? s.itemAt
-      : items.map((_, i) => 0.22 + i * 0.2);
+      : items.map((_, i) => 0.2 + i * 0.18);
 
     return (lt) => {
       if (head) {
@@ -2186,16 +2345,16 @@
         head.style.transform = `translateY(${(1 - hp) * 14}px)`;
       }
       cols.forEach((c, i) => {
-        const t0 = times[i] ?? (0.22 + i * 0.2);
+        const t0 = times[i] ?? (0.2 + i * 0.18);
         const q = spring(lt - t0, 0.5);
-        const lift = c.featured ? -8 * q : 0;
+        const lift = c.featured ? -10 * q : 0;
         c.col.style.opacity = String(clamp((lt - t0) / 0.2, 0, 1));
         c.col.style.transform = `translateY(${((1 - q) * 32 + lift).toFixed(1)}px)`;
       });
     };
   }
 
-  /* ── 12. Strip: WWDC25 App-to-App Lateral Icon Slide ──────────────────── */
+  /* ── 12. Strip: WWDC25 Frosted Liquid Glass Ribbon + Squircle Slide ───── */
   function motionStrip(root, s) {
     const { palette } = setupMotionSurface(root, s, false);
     const stage = el('div', 'ak-stage', root);
@@ -2203,11 +2362,12 @@
     const wrap = el('div', 'stp-stage', stage);
     const ribbon = el('div', 'stp-ribbon', wrap);
     ribbon.dataset.knTicker = '1';
-    const track = el('div', 'stp-track', ribbon);
+    const mask = el('div', 'stp-mask', ribbon);
+    const track = el('div', 'stp-track', mask);
 
     const items = s.data.items || [];
     const H = film.canvas.height;
-    const cardW = Math.round(H * 0.42);
+    const cardW = Math.round(H * 0.44);
     const cardGap = Math.round(H * 0.14);
     const pitch = cardW + cardGap;
 
@@ -2216,17 +2376,14 @@
       const card = el('div', 'stp-card', track);
       card.style.width = `${cardW}px`;
       card.style.marginRight = i < items.length - 1 ? `${cardGap}px` : '0px';
-      card.style.setProperty('--stp-c', color);
-      const box = el('div', 'stp-icon-box', card);
-      const ic = el('div', 'stp-icon', box);
-      maskIcon(ic, (s.icons && s.icons[i]) || it.icon || 'sparkles');
+      makeSquircle(card, (s.icons && s.icons[i]) || it.icon || 'sparkles', color);
       el('div', 'stp-name', card, it.label || '');
       if (it.sub) el('div', 'stp-sub', card, it.sub);
       return { card };
     });
 
     const stepSpan = Math.max(0.85, (s.duration - 0.5) / Math.max(1, items.length));
-    const times = s.itemAt && s.itemAt.length ? s.itemAt : items.map((_, i) => 0.25 + i * stepSpan);
+    const times = s.itemAt && s.itemAt.length ? s.itemAt : items.map((_, i) => 0.24 + i * stepSpan);
 
     return (lt) => {
       if (head) {
@@ -2246,8 +2403,8 @@
       cards.forEach((c, i) => {
         const d = Math.abs(i - pos);
         const focus = clamp(1 - d, 0, 1);
-        c.card.style.opacity = String(0.32 + 0.68 * focus);
-        c.card.style.transform = `scale(${(0.84 + 0.2 * focus).toFixed(3)})`;
+        c.card.style.opacity = String(0.3 + 0.7 * focus);
+        c.card.style.transform = `scale(${(0.82 + 0.22 * focus).toFixed(3)})`;
       });
     };
   }
@@ -2699,6 +2856,14 @@
       backdrop(root, lightRecap ? 'brand' : 'night');
       if (lightRecap) root.classList.add('recap-light');
       if (s.data.layout === 'lineup') {
+        const isEditorial = film.theme?.surfaceStyle === 'editorial';
+        if (!lightRecap && !isEditorial) root.classList.add('bento-dark');
+        if (isEditorial) root.classList.add('bento-editorial');
+        el('div', 'ak-studio-bg', root);
+        if (isEditorial) {
+          const bar = el('div', 'editorial-accent-bar', root);
+          el('span', 'ea-1', bar); el('span', 'ea-2', bar); el('span', 'ea-3', bar);
+        }
         const cam = el('div', 'recap-lineup-cam', root);
         const framesWrap = el('div', 'recap-lineup-frames', cam);
         const claimsWrap = el('div', 'recap-lineup-claims', cam);
@@ -2707,20 +2872,24 @@
         const cards = list.map((r, i) => {
           const card = el('div', 'recap-lineup-card', framesWrap);
           card.style.zIndex = String(i + 1);
-          const img = el('img', '', card);
+          const bezel = el('div', 'ak-bezel', card);
+          const inner = el('div', 'ak-bezel-inner', bezel);
+          const img = el('img', '', inner);
           img.src = r.src;
           const claim = el('div', 'recap-lineup-claim', claimsWrap, r.claim);
           return { card, img, claim };
         });
         return (lt) => {
-          const pull = kease(clamp((lt - 0.12) / 0.82, 0, 1));
-          const z = 1.48 - 0.48 * pull;
+          const pull = kease(clamp((lt - 0.1) / 0.82, 0, 1));
+          const z = 1.44 - 0.44 * pull;
           cam.style.transform = `scale(${z.toFixed(4)})`;
           cards.forEach((c, i) => {
-            const fan = (i - (cards.length - 1) / 2) * (1 - pull) * -36;
-            c.card.style.transform = `translateX(${fan.toFixed(1)}px)`;
-            const cp = spring(lt - (0.45 + i * 0.22), 0.48);
-            c.claim.style.opacity = String(clamp((lt - (0.45 + i * 0.22)) / 0.22, 0, 1));
+            const fan = (i - (cards.length - 1) / 2) * (1 - pull) * -38;
+            const depthScale = 0.9 + (i / Math.max(1, cards.length - 1)) * 0.1;
+            const depthY = (cards.length - 1 - i) * 6;
+            c.card.style.transform = `translate(${fan.toFixed(1)}px, ${depthY}px) scale(${depthScale.toFixed(3)})`;
+            const cp = spring(lt - (0.42 + i * 0.2), 0.48);
+            c.claim.style.opacity = String(clamp((lt - (0.42 + i * 0.2)) / 0.22, 0, 1));
             c.claim.style.transform = `translateY(${((1 - cp) * 20).toFixed(1)}px)`;
           });
           return Promise.all(cards.map((c) => c.img.decode().catch(() => {})));

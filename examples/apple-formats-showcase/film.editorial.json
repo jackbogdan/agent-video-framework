@@ -1,0 +1,639 @@
+{
+  "format": "keynote",
+  "title": "Editorial Warm Paper \u2014 Keynote Formats",
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "theme": {
+    "mode": "light",
+    "surfaceStyle": "editorial",
+    "background": "#F5F1E8",
+    "surface": "#FFFFFF",
+    "surfaceAlt": "#EAE4D7",
+    "ink": "#171614",
+    "inkSoft": "#585550",
+    "border": "#D4CEC1",
+    "radius": 0,
+    "accentA": "#F05336",
+    "accentB": "#2C4DE0",
+    "accentC": "#2E8064",
+    "accentD": "#D97706"
+  },
+  "acts": [
+    {
+      "id": "01-compare",
+      "kind": "open",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "compare",
+          "template": "compare",
+          "duration": 4.2,
+          "subtitle": "Private Cloud Compute",
+          "title": "A new standard for privacy in AI.",
+          "items": [
+            {
+              "badge": "Traditional Cloud",
+              "label": "Opaque Server AI",
+              "sub": "Requests linger in shared telemetry and training logs.",
+              "tone": "warn",
+              "metric": "30-day logs",
+              "list": [
+                "Stores your data",
+                "Misuses your data",
+                "Unverifiable claims"
+              ]
+            },
+            {
+              "badge": "Private Cloud Compute",
+              "label": "Stateless Apple Silicon",
+              "sub": "Cryptographically attested hardware that forgets every request.",
+              "tone": "ok",
+              "metric": "0 bytes stored",
+              "list": [
+                "Your data is never stored",
+                "Used only for your requests",
+                "Verifiable privacy promise"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "02-blueprint",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "blueprint",
+          "template": "blueprint",
+          "duration": 5.2,
+          "subtitle": "M4 Silicon Architecture",
+          "title": "Every subsystem, engineered together.",
+          "areas": [
+            "cpu cpu gpu",
+            "cpu cpu disp",
+            "mem neural disp"
+          ],
+          "items": [
+            {
+              "area": "cpu",
+              "badge": "10-Core CPU",
+              "label": "Performance Core Engine",
+              "metric": "1.5x faster",
+              "sub": "Four performance cores with next-gen branch prediction.",
+              "color": "#F05336",
+              "list": [
+                "4 performance + 6 efficiency cores",
+                "Hardware ML matrix accelerators",
+                "Half the power at peak load"
+              ]
+            },
+            {
+              "area": "gpu",
+              "badge": "10-Core GPU",
+              "label": "Dynamic Caching GPU",
+              "metric": "4x ray tracing",
+              "sub": "Allocates exact local memory in hardware in real time.",
+              "color": "#2C4DE0",
+              "list": [
+                "Hardware-accelerated mesh shading",
+                "Dynamic local memory allocation"
+              ]
+            },
+            {
+              "area": "disp",
+              "badge": "Display Engine",
+              "label": "Tandem Display Engine",
+              "metric": "10Hz \u2013 120Hz",
+              "sub": "Sub-millisecond brightness and color precision.",
+              "color": "#2E8064",
+              "list": [
+                "Tandem OLED precision control",
+                "Brightness and color compensation",
+                "10Hz\u2013120Hz ProMotion support"
+              ]
+            },
+            {
+              "area": "mem",
+              "badge": "Unified Memory",
+              "label": "High-Bandwidth Fabric",
+              "metric": "120 GB/s",
+              "sub": "Shared memory pool accessible across every engine.",
+              "color": "#D97706",
+              "list": [
+                "Zero-copy CPU/GPU/NPU sharing",
+                "Hardware memory compression"
+              ]
+            },
+            {
+              "area": "neural",
+              "badge": "16-Core NPU",
+              "label": "Neural Engine",
+              "metric": "38 trillion ops/sec",
+              "sub": "Our fastest inference engine ever built for on-device AI.",
+              "color": "#171614",
+              "list": [
+                "38 trillion operations per second",
+                "60x faster than first-gen NPU"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "03-routing",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "routing",
+          "template": "routing",
+          "duration": 4.4,
+          "subtitle": "Intelligent Routing",
+          "title": "On-device first. Private cloud when needed.",
+          "input": {
+            "label": "Your Request",
+            "sub": "Personal context & intent",
+            "icon": "terminal"
+          },
+          "gate": {
+            "label": "Privacy Gate",
+            "sub": "On-device policy router",
+            "icon": "shield"
+          },
+          "items": [
+            {
+              "icon": "cpu",
+              "label": "On-Device Model",
+              "sub": "Instant local execution with zero network hop.",
+              "badge": "LOCAL",
+              "color": "#2E8064"
+            },
+            {
+              "icon": "lock",
+              "label": "Private Cloud Compute",
+              "sub": "Stateless encrypted silicon for larger models.",
+              "badge": "ATTESTED",
+              "color": "#F05336"
+            },
+            {
+              "icon": "file-check",
+              "label": "Independent Audit",
+              "sub": "Researchers inspect every production server image.",
+              "badge": "VERIFIED",
+              "color": "#2C4DE0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "04-curve",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "curve",
+          "template": "curve",
+          "duration": 4.2,
+          "subtitle": "Performance per Watt",
+          "title": "CPU performance vs. power",
+          "xAxis": "Power consumption (watts)",
+          "yAxis": "Relative performance",
+          "callout": {
+            "value": "1.9x",
+            "label": "higher performance at same power",
+            "x": 0.44
+          },
+          "items": [
+            {
+              "label": "M-Series Silicon",
+              "featured": true,
+              "color": "#F05336",
+              "color2": "#2C4DE0",
+              "points": [
+                [
+                  0.08,
+                  0.36
+                ],
+                [
+                  0.16,
+                  0.66
+                ],
+                [
+                  0.26,
+                  0.84
+                ],
+                [
+                  0.36,
+                  0.93
+                ],
+                [
+                  0.44,
+                  0.98
+                ]
+              ]
+            },
+            {
+              "label": "10-core PC laptop chip",
+              "points": [
+                [
+                  0.18,
+                  0.26
+                ],
+                [
+                  0.32,
+                  0.44
+                ],
+                [
+                  0.44,
+                  0.56
+                ],
+                [
+                  0.64,
+                  0.7
+                ],
+                [
+                  0.84,
+                  0.79
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "05-layers",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "layers",
+          "template": "layers",
+          "duration": 4.8,
+          "subtitle": "System Stack",
+          "title": "Crafted in distinct, translucent layers.",
+          "items": [
+            {
+              "badge": "L04",
+              "label": "Liquid Glass UI",
+              "sub": "Real-time specular refraction and adaptive contrast.",
+              "color": "#F05336"
+            },
+            {
+              "badge": "L03",
+              "label": "Agent Orchestration",
+              "sub": "Deterministic tool routing and structured memory.",
+              "color": "#2C4DE0"
+            },
+            {
+              "badge": "L02",
+              "label": "Verifiable Sandbox",
+              "sub": "Zero-trust policy boundaries around every action.",
+              "color": "#2E8064"
+            },
+            {
+              "badge": "L01",
+              "label": "Unified Silicon Core",
+              "sub": "Shared high-bandwidth memory for local inference.",
+              "color": "#D97706"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "06-reflow",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "reflow",
+          "template": "reflow",
+          "duration": 4.2,
+          "subtitle": "Communication",
+          "title": "Three everyday apps, reimagined.",
+          "items": [
+            {
+              "icon": "browser",
+              "label": "Safari",
+              "color": "#0ea5e9"
+            },
+            {
+              "icon": "sparkles",
+              "label": "Photos",
+              "color": "#ec4899"
+            },
+            {
+              "icon": "globe",
+              "label": "Maps",
+              "color": "#22c55e"
+            },
+            {
+              "icon": "sliders",
+              "label": "Settings",
+              "color": "#64748b"
+            },
+            {
+              "icon": "users",
+              "label": "Phone",
+              "sub": "Unified layout & Call Screening",
+              "color": "#2E8064",
+              "keep": true
+            },
+            {
+              "icon": "bot",
+              "label": "Messages",
+              "sub": "Live Translation & smart polls",
+              "color": "#F05336",
+              "keep": true
+            },
+            {
+              "icon": "play",
+              "label": "Music",
+              "color": "#ef4444"
+            },
+            {
+              "icon": "shield",
+              "label": "Wallet",
+              "sub": "Digital ID & live tracking",
+              "color": "#2C4DE0",
+              "keep": true
+            },
+            {
+              "icon": "terminal",
+              "label": "Terminal",
+              "color": "#1e293b"
+            },
+            {
+              "icon": "code",
+              "label": "Xcode",
+              "color": "#3b82f6"
+            },
+            {
+              "icon": "gauge",
+              "label": "Fitness",
+              "color": "#84cc16"
+            },
+            {
+              "icon": "rocket",
+              "label": "Games",
+              "color": "#f97316"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "07-agenda",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "agenda",
+          "template": "agenda",
+          "duration": 4.6,
+          "items": [
+            {
+              "label": "vision",
+              "display": "OS",
+              "color": "#3b82f6"
+            },
+            {
+              "label": "i",
+              "display": "OS",
+              "color": "#ec4899"
+            },
+            {
+              "label": "Audio & ",
+              "display": "Home",
+              "color": "#f97316"
+            },
+            {
+              "label": "watch",
+              "display": "OS",
+              "color": "#10b981"
+            },
+            {
+              "label": "iPad",
+              "display": "OS",
+              "color": "#8b5cf6"
+            },
+            {
+              "label": "mac",
+              "display": "OS",
+              "color": "#0ea5e9"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "08-rsvp",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "rsvp",
+          "template": "rsvp",
+          "duration": 3.6,
+          "items": [
+            {
+              "label": "Write.",
+              "sub": "One declarative JSON script.",
+              "tone": "light",
+              "color": "#0071e3"
+            },
+            {
+              "label": "Narrate.",
+              "sub": "Local Kokoro-82M voiceover.",
+              "tone": "dark",
+              "color": "#8b5cf6"
+            },
+            {
+              "label": "Render.",
+              "sub": "60fps hardware-accelerated motion.",
+              "tone": "light",
+              "color": "#10b981"
+            },
+            {
+              "label": "Ship Today.",
+              "sub": "Warm paper, sharp hairlines, zero clutter.",
+              "tone": "accent",
+              "color": "#F05336"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "09-showcase",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "showcase",
+          "template": "showcase",
+          "layout": "left",
+          "duration": 4.0,
+          "title": "Unified layout",
+          "items": [
+            {
+              "img": "assets/screen-overview.svg",
+              "label": "Unified layout",
+              "sub": "Favorites, recents, and live transcripts together in one calm view.",
+              "list": [
+                "Instant on-device triage",
+                "Zero tab switching",
+                "Live verification badges"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "10-lineup",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "recap",
+          "id": "lineup",
+          "layout": "lineup",
+          "duration": 4.2,
+          "items": [
+            {
+              "src": "assets/screen-overview.svg",
+              "claim": "Unified layout"
+            },
+            {
+              "src": "assets/screen-routing.svg",
+              "claim": "Call Screening"
+            },
+            {
+              "src": "assets/screen-telemetry.svg",
+              "claim": "Hold Assist"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "11-matrix",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "matrix",
+          "template": "matrix",
+          "duration": 4.4,
+          "subtitle": "Apple Silicon Family",
+          "title": "Scalable power from laptop to studio.",
+          "items": [
+            {
+              "badge": "Core",
+              "label": "M3",
+              "metric": "8-Core",
+              "sub": "Everyday speed and whisper-quiet efficiency.",
+              "color": "#585550",
+              "list": [
+                "Up to 24GB unified memory",
+                "10-core GPU",
+                "100 GB/s bandwidth",
+                "18-hour battery life"
+              ]
+            },
+            {
+              "badge": "Pro",
+              "label": "M3 Pro",
+              "metric": "12-Core",
+              "sub": "Built for demanding multi-agent and video workflows.",
+              "featured": true,
+              "color": "#F05336",
+              "list": [
+                "Up to 36GB unified memory",
+                "18-core GPU",
+                "150 GB/s bandwidth",
+                "Two external 6K displays"
+              ]
+            },
+            {
+              "badge": "Studio",
+              "label": "M3 Max",
+              "metric": "16-Core",
+              "sub": "Extreme local model inference and 8K rendering.",
+              "color": "#2C4DE0",
+              "list": [
+                "Up to 128GB unified memory",
+                "40-core GPU",
+                "400 GB/s bandwidth",
+                "Four external displays"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "12-strip",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "motion",
+          "id": "strip",
+          "template": "strip",
+          "duration": 4.6,
+          "subtitle": "Across Your Apps",
+          "title": "Seamless from one app to the next.",
+          "items": [
+            {
+              "icon": "users",
+              "label": "Phone",
+              "sub": "Call Screening & Hold Assist",
+              "color": "#2E8064"
+            },
+            {
+              "icon": "bot",
+              "label": "Messages",
+              "sub": "Live Translation & smart polls",
+              "color": "#F05336"
+            },
+            {
+              "icon": "browser",
+              "label": "Safari",
+              "sub": "Distraction-free reader summaries",
+              "color": "#2C4DE0"
+            },
+            {
+              "icon": "shield",
+              "label": "Wallet",
+              "sub": "Verified ID & order tracking",
+              "color": "#D97706"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "13-endcard",
+      "backdrop": "brand",
+      "shots": [
+        {
+          "type": "endcard",
+          "id": "end",
+          "duration": 2.4,
+          "title": "Agent Video Framework",
+          "subtitle": "Apple-caliber motion graphics, completely themable.",
+          "url": "github.com/agent-video-framework"
+        }
+      ]
+    }
+  ]
+}
