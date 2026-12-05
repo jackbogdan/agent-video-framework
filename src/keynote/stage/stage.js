@@ -143,6 +143,13 @@
       v.preload = 'auto';
       v.setAttribute('playsinline', '');
       v.setAttribute('muted', '');
+      if (media.from > 0) {
+        v.addEventListener('loadedmetadata', () => {
+          if (v.paused && Math.abs((v.currentTime || 0) - media.from) > 0.05) {
+            try { v.currentTime = Math.min(media.from, Math.max(0, (v.duration || media.from) - 0.02)); } catch {}
+          }
+        }, { once: true });
+      }
       return v;
     }
     return el('img', cls, parent);
@@ -152,17 +159,24 @@
     if (media && media.videoSrc && node.tagName === 'VIDEO') {
       const target = Math.max(0, (media.from || 0) + timeSec);
       const playing = Boolean(runtimeOpts && runtimeOpts.playing);
+      const seeking = Boolean(runtimeOpts && runtimeOpts.seeking);
       const rate = (runtimeOpts && runtimeOpts.playbackRate) || 1;
       if (node.readyState >= 1) {
         const clamped = Number.isFinite(node.duration) && node.duration > 0
           ? Math.min(Math.max(0, target), Math.max(0, node.duration - 0.02))
           : target;
         const drift = Math.abs((node.currentTime || 0) - clamped);
-        if (!playing || drift > 0.18 || (runtimeOpts && runtimeOpts.seeking)) {
+        const justEntered = node.dataset.knActive !== '1';
+        node.dataset.knActive = '1';
+        if (seeking || !playing || justEntered) {
+          if (drift > 0.04) {
+            try { node.currentTime = clamped; } catch {}
+          }
+        } else if (!node.seeking && node.readyState >= 2 && drift > 0.5) {
           try { node.currentTime = clamped; } catch {}
         }
       }
-      if (node.playbackRate !== rate) {
+      if (Math.abs((node.playbackRate || 1) - rate) > 0.01) {
         try { node.playbackRate = rate; } catch {}
       }
       if (playing) {
@@ -1843,7 +1857,10 @@
       const active = on.has(index);
       s.node.classList.toggle('on', active);
       if (!active && runtimeOpts) {
-        s.node.querySelectorAll('video').forEach((v) => { if (!v.paused) v.pause(); });
+        s.node.querySelectorAll('video').forEach((v) => {
+          v.dataset.knActive = '0';
+          if (!v.paused) v.pause();
+        });
       }
     }
     const pending = [];

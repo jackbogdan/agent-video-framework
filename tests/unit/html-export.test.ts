@@ -89,6 +89,8 @@ describe('Playable HTML export & conditional subtitle safe-zone', () => {
     const bundle = JSON.parse(fs.readFileSync(res.bundlePath, 'utf8'));
     expect(bundle.subtitleSafeZone).toBe(false);
     expect(bundle.defaultCaptionsOn).toBe(false);
+    expect(bundle.chapters).toHaveLength(1);
+    expect(bundle.chapters[0].title).toBe('Test Film');
     expect(bundle.audio).toHaveLength(1);
     expect(bundle.shotSources).toHaveLength(2);
     expect(bundle.assets.some((a: { role: string }) => a.role === 'icon')).toBe(true);
@@ -100,6 +102,10 @@ describe('Playable HTML export & conditional subtitle safe-zone', () => {
     const html = fs.readFileSync(res.indexPath, 'utf8');
     expect(html).toContain('id="avf-bundle"');
     expect(html).toContain('Inspect Stitch');
+    expect(html).toContain('scrubberChapters');
+    const playerJs = fs.readFileSync(path.join(res.dir, 'player.js'), 'utf8');
+    expect(playerJs).toContain('preservesPitch');
+    expect(playerJs).toContain('activeAudio.at + activeAudio.el.currentTime');
   });
 
   it('escapes closing script tags safely inside inline bundle JSON', () => {
