@@ -121,7 +121,18 @@ Copy or symlink `skills/` into any tool that supports the Agent Skills standard:
 - `skills/product-shots/`
 - `skills/keynote-film/`
 
-See [`docs/ADOPTION.md`](docs/ADOPTION.md) for copy-paste instructions for **Claude Code**,
+### Option C — Recursive Plugin (`manifestFormat: 2`)
+
+This repository is packaged directly as a **Recursive** plugin ([`plugin.json`](plugin.json), [`mcp-servers.json`](mcp-servers.json), [`rules/`](rules/), [`skills/`](skills/)):
+
+```bash
+# Link or clone into Recursive's local plugins folder
+ln -s /ABS/PATH/TO/agent-video-framework ~/.recursive/settings/plugins/local/agent-video-framework
+```
+
+Recursive loads the 3 skills, agent rules, settings UI (`ttsProvider`, `kokoroVoice`, `kokoroDtype`, optional API keys), onboarding steps, and the `agent-video-framework` stdio MCP server automatically.
+
+See [`docs/ADOPTION.md`](docs/ADOPTION.md) for copy-paste instructions for **Recursive**, **Claude Code**,
 **Cursor**, **Antigravity**, **Codex CLI**, **OpenCode**, and **CI pipelines**.
 
 ---

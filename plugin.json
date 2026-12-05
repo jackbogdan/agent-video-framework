@@ -1,0 +1,137 @@
+{
+  "manifestFormat": 2,
+  "id": "agent-video-framework",
+  "name": "Agent Video Framework",
+  "version": "1.0.0",
+  "description": "Automated product walkthrough videos, framed product shots, and Apple-style keynote showcases with Playwright, ffmpeg, and offline Kokoro-82M or ElevenLabs voiceover.",
+  "author": {
+    "name": "Jack Bogdan"
+  },
+  "repository": "https://github.com/jackbogdan/agent-video-framework",
+  "license": "MIT",
+  "category": "media",
+  "tags": [
+    "video",
+    "demos",
+    "walkthrough",
+    "keynote",
+    "screenshots",
+    "playwright",
+    "ffmpeg",
+    "tts",
+    "kokoro"
+  ],
+  "keywords": [
+    "video",
+    "product-demos",
+    "keynote",
+    "walkthrough",
+    "screenshots",
+    "tts",
+    "kokoro"
+  ],
+  "color": "#f05336",
+  "icon": "film",
+  "skills": "./skills/",
+  "rules": "./rules/",
+  "tools": {
+    "mcp": "./mcp-servers.json"
+  },
+  "setupCommand": "npm install && npm run build && npx playwright install chromium && npm run setup:kokoro",
+  "diagnoseCommand": "npm run doctor",
+  "settings": {
+    "defaults": {
+      "ttsProvider": "kokoro",
+      "kokoroVoice": "af_heart",
+      "kokoroDtype": "fp32",
+      "elevenlabsApiKey": "",
+      "falKey": "",
+      "openrouterApiKey": ""
+    },
+    "schema": [
+      {
+        "key": "ttsProvider",
+        "type": "enum",
+        "label": "TTS Provider",
+        "description": "Voiceover engine: local offline Kokoro-82M (zero API keys) or ElevenLabs",
+        "options": [
+          "kokoro",
+          "elevenlabs"
+        ],
+        "section": "Voiceover"
+      },
+      {
+        "key": "kokoroVoice",
+        "type": "enum",
+        "label": "Kokoro-82M Voice",
+        "description": "Preferred Kokoro voice (af_heart [A] and af_bella [A-] deliver the highest fidelity; bf_emma [B-] for UK)",
+        "options": [
+          "af_heart",
+          "af_bella",
+          "bf_emma",
+          "af_nicole",
+          "af_sarah",
+          "af_aoede",
+          "af_kore",
+          "am_fenrir",
+          "am_puck",
+          "am_michael",
+          "bm_george",
+          "bm_fable"
+        ],
+        "section": "Voiceover"
+      },
+      {
+        "key": "kokoroDtype",
+        "type": "enum",
+        "label": "Kokoro-82M Precision",
+        "description": "fp32 (~326MB) gives the cleanest articulation; fp16 (~163MB) and q8 (~92MB) are smaller and faster",
+        "options": [
+          "fp32",
+          "fp16",
+          "q8"
+        ],
+        "section": "Voiceover"
+      },
+      {
+        "key": "elevenlabsApiKey",
+        "type": "string",
+        "secret": true,
+        "label": "ElevenLabs API Key",
+        "description": "Optional — only needed when using ElevenLabs TTS or keynote music generation",
+        "section": "Optional Cloud Keys"
+      },
+      {
+        "key": "falKey",
+        "type": "string",
+        "secret": true,
+        "label": "Fal API Key",
+        "description": "Optional — only needed for paid Fal keynote video motion",
+        "section": "Optional Cloud Keys"
+      },
+      {
+        "key": "openrouterApiKey",
+        "type": "string",
+        "secret": true,
+        "label": "OpenRouter API Key",
+        "description": "Optional — only needed for budget OpenRouter keynote video tests",
+        "section": "Optional Cloud Keys"
+      }
+    ]
+  },
+  "onboarding": {
+    "steps": [
+      {
+        "kind": "install",
+        "title": "Build engine, install Playwright Chromium, and download Kokoro-82M",
+        "description": "Installs dependencies, builds the TypeScript MCP server, installs Chromium, and pre-caches full-precision Kokoro-82M weights (~326MB) for offline voiceover.",
+        "command": "npm install && npm run build && npx playwright install chromium && npm run setup:kokoro"
+      },
+      {
+        "kind": "instructions",
+        "title": "Verify local prerequisites",
+        "markdown": "Run `npm run doctor` in the plugin folder to confirm `ffmpeg`, `ffprobe`, hardware/software encoder, Playwright Chromium, and `kokoro-82m` are all ready. Cloud API keys (`ELEVENLABS_API_KEY`, `FAL_KEY`, `OPENROUTER_API_KEY`) are optional."
+      }
+    ]
+  }
+}

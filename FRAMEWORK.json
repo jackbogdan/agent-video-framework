@@ -8,6 +8,18 @@
     "adoption": "docs/ADOPTION.md",
     "architecture": "docs/ARCHITECTURE.md"
   },
+  "pluginManifests": {
+    "recursive": {
+      "manifest": "plugin.json",
+      "manifestFormat": 2,
+      "mcp": "mcp-servers.json",
+      "rules": "rules/",
+      "skills": "skills/"
+    },
+    "claudeCode": {
+      "manifest": ".claude-plugin/plugin.json"
+    }
+  },
   "interfaces": {
     "cli": {
       "bin": ["avf", "agent-video"],

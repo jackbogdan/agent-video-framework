@@ -19,6 +19,24 @@ For keynote production scripts (`skills/keynote-film/scripts/`), Python 3 with `
 
 ---
 
+## 0. Recursive (Native Plugin)
+
+This repository ships a native **Recursive `manifestFormat: 2` plugin** at the root (`plugin.json`, `mcp-servers.json`, `rules/`, and `skills/`):
+
+```bash
+# Install locally in Recursive (symlink or clone into local plugins)
+mkdir -p ~/.recursive/settings/plugins/local
+ln -s /ABS/PATH/TO/agent-video-framework ~/.recursive/settings/plugins/local/agent-video-framework
+```
+
+Or install directly from the GitHub repository URL inside Recursive's Plugins UI. Recursive automatically wires:
+- **MCP server** (`${PLUGIN_ROOT}/dist/mcp-server.js`) with plugin settings (`ttsProvider`, `kokoroVoice`, `kokoroDtype`, and optional secret API keys)
+- **Skills** (`walkthrough-video`, `product-shots`, `keynote-film`)
+- **Rules** (`rules/agent-video-framework.md`)
+- **Setup & doctor commands** (`setupCommand` / `diagnoseCommand` / `onboarding`)
+
+---
+
 ## 1. Claude Code
 
 ### As a plugin (skills + MCP server in one step)
