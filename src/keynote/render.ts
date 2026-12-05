@@ -436,9 +436,13 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       for (const i of s.items) {
         if (!i.video) { spec.videos.push(null); continue; }
         const m = await probe(resolve(i.video));
-        const f = await framesFor(i.video, 0, Math.min(m.duration, ps.duration + 0.5));
+        const from = i.from ?? 0;
+        const f = await framesFor(i.video, from, Math.min(m.duration, from + ps.duration + 0.5));
         spec.videos.push({ width: m.width, height: m.height, fps, frameCount: f.frameCount, frames: fileUrl(`${f.dir}${path.sep}`), ext: f.ext });
       }
+    }
+    if (s.type === 'recap' && s.items?.length) {
+      spec.recap = s.items.map(it => ({ src: fileUrl(resolve(it.src)), claim: it.claim }));
     }
     if (s.type === 'motion' && s.items.some(i => i.icon || i.img)) {
       spec.icons = s.items.map(i => {
@@ -455,7 +459,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
     }
     stageShots.push(spec);
   }
-  for (const spec of stageShots) if (spec.type === 'recap') spec.recap = heroes;
+  for (const spec of stageShots) if (spec.type === 'recap' && !spec.recap?.length) spec.recap = heroes;
   for (const spec of stageShots) {
     const ps = plan.shots[spec.index];
     if (ps.itemAt) spec.itemAt = ps.itemAt;

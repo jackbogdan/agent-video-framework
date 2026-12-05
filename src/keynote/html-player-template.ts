@@ -1620,8 +1620,18 @@ export function buildPlayerScript(): string {
     });
 
     updateUiState();
-    const previewT = Math.min(1.1, Math.max(0.25, (plan.shots[0]?.duration || 2) * 0.55));
-    renderAt(previewT, true);
+    const qs = new URLSearchParams(window.location.search);
+    const qTime = Number(qs.get('t'));
+    const qPlay = qs.get('autoplay') === '1' || qs.get('play') === '1';
+    if (Number.isFinite(qTime) && qTime >= 0) {
+      currentTime = clamp(qTime, 0, Math.max(0, plan.duration - 0.01));
+      startOverlay.classList.add('hidden');
+      renderAt(currentTime, true);
+      if (qPlay) setPlaying(true, true);
+    } else {
+      const previewT = Math.min(1.1, Math.max(0.25, (plan.shots[0]?.duration || 2) * 0.55));
+      renderAt(previewT, true);
+    }
   }
 
   boot().catch((err) => {

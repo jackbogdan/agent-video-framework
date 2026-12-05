@@ -338,8 +338,15 @@ export async function exportPlayableHtml(input: HtmlExportInput): Promise<HtmlEx
         const m = await probeDimensions(abs);
         const rel = stageAsset(abs, 'media', 'video');
         usedAssets.push(rel);
-        spec.videos.push({ width: m.width, height: m.height, fps, videoSrc: rel, from: 0 });
+        spec.videos.push({ width: m.width, height: m.height, fps, videoSrc: rel, from: i.from ?? 0 });
       }
+    }
+    if (s.type === 'recap' && s.items?.length) {
+      spec.recap = s.items.map((it) => {
+        const rel = stageAsset(resolve(it.src), 'recap', 'recap', it.claim);
+        usedAssets.push(rel);
+        return { src: rel, claim: it.claim };
+      });
     }
     if (s.type === 'motion' && s.items.some(i => i.icon || i.img)) {
       spec.icons = s.items.map(i => {
@@ -371,7 +378,7 @@ export async function exportPlayableHtml(input: HtmlExportInput): Promise<HtmlEx
     });
   }
 
-  for (const spec of stageShots) if (spec.type === 'recap') spec.recap = heroes;
+  for (const spec of stageShots) if (spec.type === 'recap' && !spec.recap?.length) spec.recap = heroes;
   for (const spec of stageShots) {
     const ps = plan.shots[spec.index];
     if (ps.itemAt) spec.itemAt = ps.itemAt;

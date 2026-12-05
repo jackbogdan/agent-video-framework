@@ -113,7 +113,10 @@ export interface PresenterShot extends ShotBase {
 
 export interface MotionShot extends ShotBase {
   type: 'motion';
-  template: 'stack' | 'category' | 'bars' | 'pick' | 'bento' | 'triptych' | 'diagram';
+  template:
+    | 'stack' | 'category' | 'bars' | 'pick' | 'bento' | 'triptych' | 'diagram'
+    | 'compare' | 'blueprint' | 'routing' | 'curve' | 'layers' | 'reflow'
+    | 'agenda' | 'rsvp' | 'showcase' | 'matrix' | 'strip';
   bleed?: boolean;
   areas?: string[];
   step?: boolean;
@@ -128,7 +131,14 @@ export interface MotionShot extends ShotBase {
     badge?: string;
     color2?: string;
     video?: string;
+    from?: number;
     sel?: string;
+    keep?: boolean;
+    featured?: boolean;
+    active?: boolean;
+    tone?: 'warn' | 'ok' | 'neutral' | 'accent';
+    metric?: string;
+    points?: Array<[number, number]>;
   }>;
   pick?: number;
   detail?: Array<{ src: string; x?: number }>;
@@ -138,6 +148,13 @@ export interface MotionShot extends ShotBase {
   subtitle?: string;
   mode?: 'build' | 'final';
   tone?: 'dark' | 'light';
+  layout?: 'split' | 'dual' | 'left' | 'right';
+  active?: number;
+  xAxis?: string;
+  yAxis?: string;
+  callout?: string;
+  input?: { label: string; sub?: string; icon?: string };
+  gate?: { label: string; sub?: string; icon?: string; audit?: string };
   ui?: { src: string; at?: number; crop?: Rect; target: Rect };
   handoffAt?: number;
 }
@@ -170,6 +187,10 @@ export interface EndcardShot extends ShotBase {
 export interface RecapShot extends ShotBase {
   type: 'recap';
   beat?: number;
+  layout?: 'cards' | 'lineup';
+  title?: string;
+  subtitle?: string;
+  items?: Array<{ src: string; claim: string }>;
 }
 
 export interface Beat {
@@ -472,14 +493,18 @@ export function validateFilm(raw: unknown): { ok: boolean; issues: FilmIssue[] }
   const chapters = film.acts.filter(a => a.kind === 'chapter');
   if (chapters.length > 5) style('$.acts', `${chapters.length} chapters; announce at most 3–5`);
   if (chapters.length >= 2) {
-    const explanatoryTemplates = new Set(['diagram', 'bars', 'triptych', 'pick', 'stack', 'category']);
+    const explanatoryTemplates = new Set([
+      'diagram', 'bars', 'triptych', 'pick', 'stack', 'category',
+      'compare', 'blueprint', 'routing', 'curve', 'layers', 'reflow',
+      'agenda', 'rsvp', 'showcase', 'matrix', 'strip',
+    ]);
     const hasExplanatoryInterstitial = chapters.some(a =>
       a.shots.some(s => s.type === 'motion' && explanatoryTemplates.has(s.template)),
     );
     if (!hasExplanatoryInterstitial) {
       style(
         '$.acts',
-        'chapters rely only on screen recordings and title cards; add at least one explanatory motion interstitial (diagram, bars, triptych, or pick) to visually break down how a core concept works',
+        'chapters rely only on screen recordings and title cards; add at least one explanatory motion interstitial (diagram, bars, triptych, compare, blueprint, routing, curve, layers, reflow, or pick) to visually break down how a core concept works',
       );
     }
   }

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="800" fill="url(#bg2)"/>
+  <rect x="64" y="56" width="1152" height="688" rx="28" fill="#ffffff" stroke="rgba(15,23,42,0.1)" stroke-width="2"/>
+  <text x="118" y="138" fill="#0f172a" font-family="Inter,system-ui,sans-serif" font-size="38" font-weight="800">Call Screening</text>
+  <text x="118" y="176" fill="#64748b" font-family="Inter,system-ui,sans-serif" font-size="20">Unknown callers transcribed live before your phone rings</text>
+  <rect x="118" y="220" width="1044" height="156" rx="22" fill="#f1f5f9"/>
+  <text x="158" y="276" fill="#3a7bfd" font-family="Inter,system-ui,sans-serif" font-size="16" font-weight="700">LIVE TRANSCRIPT</text>
+  <text x="158" y="324" fill="#0f172a" font-family="Inter,system-ui,sans-serif" font-size="28" font-weight="600">"Hi, calling from Oakwood Clinic to confirm 3:00 PM tomorrow."</text>
+  <rect x="118" y="420" width="496" height="120" rx="22" fill="#10b981"/>
+  <text x="366" y="492" text-anchor="middle" fill="#ffffff" font-family="Inter,system-ui,sans-serif" font-size="30" font-weight="700">Accept Call</text>
+  <rect x="666" y="420" width="496" height="120" rx="22" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="914" y="492" text-anchor="middle" fill="#334155" font-family="Inter,system-ui,sans-serif" font-size="30" font-weight="700">Send to Voicemail</text>
+  <rect x="118" y="582" width="1044" height="106" rx="18" fill="rgba(58,123,253,0.08)"/>
+  <text x="158" y="644" fill="#1e40af" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="600">Processed 100% on-device · Zero cloud audio upload</text>
+</svg>
