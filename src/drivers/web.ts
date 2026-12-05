@@ -16,7 +16,7 @@ import {
   type RecordOptions,
 } from '../driver.js';
 import { actionIsOptional, recordingFingerprint, type Action, type NormalizedScript } from '../schema.js';
-import { detectEncoder, encoderArgs, probeVideoSize } from '../compositor.js';
+import { encoderArgs, probeVideoSize } from '../compositor.js';
 import { resolveFfmpeg, resolveFfprobe } from '../ffmpeg-path.js';
 import { resolveTarget, targetDescription } from '../targets.js';
 import type { SegmentBoundary } from '../timeline.js';
@@ -1116,20 +1116,17 @@ export async function recordWeb(script: NormalizedScript, opts: RecordOptions): 
     const manifest = buildFfconcatManifest(capturedFrames, recordingEnd);
     fs.writeFileSync(concatPath, manifest.content);
 
-    const encoder = await detectEncoder();
     const ffmpeg = await resolveFfmpeg();
     const encodeRaw = async (enc: string) => {
       await execFileAsync(ffmpeg, [
         '-y', '-hide_banner', '-loglevel', 'error',
         '-f', 'concat', '-safe', '0', '-i', concatPath,
         '-r', String(RECORDING_FPS),
-        ...encoderArgs(enc, { bitrate: '16000k', crf: 16 }),
+        ...encoderArgs(enc, { crf: 20, preset: 'veryfast', gop: 180 }),
         rawVideo,
       ], { maxBuffer: 32 * 1024 * 1024 });
     };
     try {
-      await encodeRaw(encoder);
-    } catch {
       await encodeRaw('libx264');
     } finally {
       fs.rmSync(framesDir, { recursive: true, force: true });

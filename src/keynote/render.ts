@@ -378,8 +378,9 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
   const fontFaces = (film.theme?.fonts || []).map(f => ({ ...f, src: fileUrl(resolve(f.src)) }));
 
   const tF = Date.now();
+  const willBurnSubtitles = Boolean(opts.subtitles ?? Boolean(opts.narrate));
   const stageSource = ['stage.html', 'stage.css', 'stage.js'].map(f => fs.readFileSync(path.join(STAGE_DIR, f), 'utf8')).join('\n');
-  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), v: 2 });
+  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), willBurnSubtitles, v: 3 });
   const picturePath = path.join(outputDir, `${slug(film.title)}.picture.mp4`);
   const pictureKeyPath = `${picturePath}.key`;
   const reusePicture = opts.still == null && !opts.stills?.length && fs.existsSync(picturePath)
@@ -436,15 +437,21 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
       return { status: 'done', issues, output: out, plan };
     }
 
-    const encoder = await detectEncoder(opts.forceSoftware);
     videoOnly = picturePath;
     const K = opts.preview ? 1 : (fps >= 50 ? 2 : 4);
     const blurChain = K > 1 ? ['-vf', `tmix=frames=${K},select='not(mod(n+1\\,${K}))',setpts=N/(${fps}*TB)`] : [];
+    const pictureEncode = opts.preview
+      ? encoderArgs('libx264', { crf: 26, preset: 'veryfast', gop: 150 })
+      : willBurnSubtitles
+        // Visually lossless fast intermediate for downstream caption burn
+        ? encoderArgs('libx264', { crf: 20, preset: 'fast', gop: 300 })
+        // Stream-copied straight into final MP4 when no captions are burned
+        : encoderArgs('libx264', { crf: 23, preset: 'medium', gop: 300, maxrate: '4500k', bufsize: '9000k' });
     const ff = spawn(await resolveFfmpeg(), [
       '-y', '-hide_banner', '-loglevel', 'error',
       '-f', 'image2pipe', '-framerate', String(fps * K), '-c:v', 'mjpeg', '-i', '-',
       ...blurChain,
-      ...encoderArgs(encoder, { bitrate: opts.preview ? '4000k' : (fps >= 50 ? '16000k' : '14000k'), crf: 17 }),
+      ...pictureEncode,
       '-r', String(fps), videoOnly,
     ], { stdio: ['pipe', 'ignore', 'pipe'] });
     let ffErr = '';
@@ -685,15 +692,18 @@ async function mix(
   filters.push(`${bus}loudnorm=I=-16:TP=-1:LRA=7,aresample=48000[aout]`);
 
   const runMix = async (enc: string) => {
+    const isPreview = plan.canvas.width <= 960;
     const vEncode = hasOverlays
-      ? encoderArgs(enc, { bitrate: plan.canvas.fps >= 50 ? '16000k' : '14000k', crf: 17 })
+      ? encoderArgs('libx264', isPreview
+          ? { crf: 26, preset: 'veryfast', gop: 150 }
+          : { crf: 23, preset: 'medium', gop: 300, maxrate: '4500k', bufsize: '9000k' })
       : ['-c:v', 'copy', '-movflags', '+faststart'];
     await execFileAsync(await resolveFfmpeg(), [
       '-y', '-hide_banner', '-loglevel', 'error',
       ...inputs,
       '-filter_complex', filters.join(';'),
       '-map', videoMap, '-map', '[aout]',
-      ...vEncode, '-c:a', 'aac', '-b:a', '256k', '-t', dur,
+      ...vEncode, '-c:a', 'aac', '-b:a', '128k', '-t', dur,
       output,
     ], { maxBuffer: 32 * 1024 * 1024 });
   };

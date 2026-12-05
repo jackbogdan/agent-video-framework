@@ -127,16 +127,27 @@ describe('buildFfmpegArgs — single invocation', () => {
 });
 
 describe('encoderArgs', () => {
-  it('prefers hardware VideoToolbox settings', () => {
+  it('prefers hardware VideoToolbox settings with compact bitrate and bt709 color tags', () => {
     const args = encoderArgs('h264_videotoolbox');
     expect(args).toContain('h264_videotoolbox');
     expect(args).toContain('-allow_sw');
+    expect(args).toContain('3500k');
+    expect(args).toContain('bt709');
   });
 
-  it('falls back to libx264 with CRF', () => {
-    const args = encoderArgs('libx264', { crf: 20 });
-    expect(args).toContain('libx264');
-    expect(args).toContain('20');
+  it('uses UI-tuned compact libx264 CRF defaults and optional maxrate cap', () => {
+    const defaults = encoderArgs('libx264');
+    expect(defaults).toContain('libx264');
+    expect(defaults).toContain('-crf');
+    expect(defaults[defaults.indexOf('-crf') + 1]).toBe('23');
+    expect(defaults[defaults.indexOf('-preset') + 1]).toBe('medium');
+    expect(defaults[defaults.indexOf('-g') + 1]).toBe('300');
+    expect(defaults).toContain('bt709');
+
+    const capped = encoderArgs('libx264', { crf: 20, maxrate: '4500k', bufsize: '9000k' });
+    expect(capped[capped.indexOf('-crf') + 1]).toBe('20');
+    expect(capped[capped.indexOf('-maxrate') + 1]).toBe('4500k');
+    expect(capped[capped.indexOf('-bufsize') + 1]).toBe('9000k');
   });
 });
 
