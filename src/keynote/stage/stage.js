@@ -1298,12 +1298,12 @@
     ];
   }
 
-  function setupMotionSurface(root, s, defaultDark = false) {
+  function setupMotionSurface(root, s, defaultDark = false, airy = false) {
     const isEditorial = film.theme?.surfaceStyle === 'editorial';
     const isDark = s.data.tone ? s.data.tone === 'dark' : (film.theme?.mode ? film.theme.mode === 'dark' : defaultDark);
     if (isDark && !isEditorial) root.classList.add('bento-dark');
     if (isEditorial) root.classList.add('bento-editorial');
-    el('div', 'ak-studio-bg', root);
+    el('div', `ak-ground${airy ? ' air' : ''}`, root);
     if (isEditorial) {
       const bar = el('div', 'editorial-accent-bar', root);
       el('span', 'ea-1', bar);
@@ -1333,70 +1333,59 @@
     const svg = svgEl('svg', { class: 'bp-micro-svg', viewBox: '0 0 200 200', preserveAspectRatio: 'none' }, parent);
     const stroke = isLight
       ? 'rgba(15,23,42,0.18)'
-      : (accentColor ? `color-mix(in srgb, ${accentColor} 46%, rgba(255,255,255,0.28))` : 'rgba(125,211,252,0.34)');
+      : (accentColor ? `color-mix(in srgb, ${accentColor} 48%, rgba(255,255,255,0.22))` : 'rgba(125,211,252,0.3)');
     const fill = isLight
-      ? 'rgba(15,23,42,0.065)'
-      : (accentColor ? `color-mix(in srgb, ${accentColor} 14%, rgba(255,255,255,0.06))` : 'rgba(125,211,252,0.1)');
+      ? 'rgba(15,23,42,0.06)'
+      : (accentColor ? `color-mix(in srgb, ${accentColor} 12%, rgba(255,255,255,0.04))` : 'rgba(125,211,252,0.08)');
     const mode = variant % 5;
     if (mode === 0) {
-      // Multi-core CPU tile array (4x4 clusters with sub-caches)
-      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
-        svgEl('rect', { x: 8 + c * 47, y: 8 + r * 47, width: 40, height: 40, rx: 2, fill, stroke, 'stroke-width': '1' }, svg);
-        svgEl('rect', { x: 14 + c * 47, y: 14 + r * 47, width: 14, height: 28, fill: 'none', stroke, 'stroke-width': '0.7' }, svg);
-        svgEl('line', { x1: 32 + c * 47, y1: 14 + r * 47, x2: 43 + c * 47, y2: 14 + r * 47, stroke, 'stroke-width': '0.8' }, svg);
-        svgEl('line', { x1: 32 + c * 47, y1: 22 + r * 47, x2: 43 + c * 47, y2: 22 + r * 47, stroke, 'stroke-width': '0.8' }, svg);
-        svgEl('line', { x1: 32 + c * 47, y1: 30 + r * 47, x2: 43 + c * 47, y2: 30 + r * 47, stroke, 'stroke-width': '0.8' }, svg);
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) {
+        svgEl('rect', { x: 6 + c * 48, y: 6 + r * 38, width: 42, height: 32, rx: 1, fill, stroke, 'stroke-width': '0.9' }, svg);
+        svgEl('line', { x1: 12 + c * 48, y1: 15 + r * 38, x2: 42 + c * 48, y2: 15 + r * 38, stroke, 'stroke-width': '0.65' }, svg);
+        svgEl('line', { x1: 12 + c * 48, y1: 23 + r * 38, x2: 42 + c * 48, y2: 23 + r * 38, stroke, 'stroke-width': '0.65' }, svg);
+        svgEl('line', { x1: 12 + c * 48, y1: 31 + r * 38, x2: 42 + c * 48, y2: 31 + r * 38, stroke, 'stroke-width': '0.65' }, svg);
       }
     } else if (mode === 1) {
-      // Dense GPU shader columns
-      for (let c = 0; c < 8; c++) {
-        svgEl('rect', { x: 8 + c * 23.5, y: 8, width: 18, height: 184, rx: 1.5, fill, stroke, 'stroke-width': '0.8' }, svg);
-        for (let r = 0; r < 10; r++) {
-          svgEl('line', { x1: 10 + c * 23.5, y1: 18 + r * 17.5, x2: 24 + c * 23.5, y2: 18 + r * 17.5, stroke, 'stroke-width': '0.7' }, svg);
+      for (let c = 0; c < 10; c++) {
+        svgEl('rect', { x: 6 + c * 19, y: 6, width: 15, height: 188, fill, stroke, 'stroke-width': '0.75' }, svg);
+        for (let r = 0; r < 14; r++) {
+          svgEl('line', { x1: 8 + c * 19, y1: 16 + r * 13, x2: 19 + c * 19, y2: 16 + r * 13, stroke, 'stroke-width': '0.6' }, svg);
         }
       }
     } else if (mode === 2) {
-      // Display / IO timing matrix
-      for (let r = 0; r < 8; r++) for (let c = 0; c < 6; c++) {
-        svgEl('rect', { x: 8 + c * 31, y: 8 + r * 23, width: 25, height: 17, rx: 1, fill: (r + c) % 3 === 0 ? fill : 'none', stroke, 'stroke-width': '0.85' }, svg);
+      for (let r = 0; r < 10; r++) for (let c = 0; c < 8; c++) {
+        svgEl('rect', { x: 6 + c * 24, y: 6 + r * 19, width: 20, height: 15, fill: (r + c) % 3 === 0 ? fill : 'none', stroke, 'stroke-width': '0.75' }, svg);
       }
     } else if (mode === 3) {
-      // High-bandwidth memory fabric banks
-      for (let r = 0; r < 6; r++) {
-        svgEl('rect', { x: 8, y: 10 + r * 31, width: 184, height: 22, rx: 1.5, fill, stroke, 'stroke-width': '0.85' }, svg);
-        for (let c = 1; c < 12; c++) {
-          svgEl('line', { x1: 8 + c * 15.5, y1: 10 + r * 31, x2: 8 + c * 15.5, y2: 32 + r * 31, stroke, 'stroke-width': '0.65' }, svg);
+      for (let r = 0; r < 8; r++) {
+        svgEl('rect', { x: 6, y: 8 + r * 23.5, width: 188, height: 17, fill, stroke, 'stroke-width': '0.8' }, svg);
+        for (let c = 1; c < 14; c++) {
+          svgEl('line', { x1: 6 + c * 13.5, y1: 8 + r * 23.5, x2: 6 + c * 13.5, y2: 25 + r * 23.5, stroke, 'stroke-width': '0.6' }, svg);
         }
       }
     } else {
-      // Neural Engine systolic grid
-      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-        svgEl('rect', { x: 8 + c * 23.5, y: 8 + r * 23.5, width: 18, height: 18, rx: 1.5, fill: (r % 2 === 0 && c % 2 === 0) ? fill : 'none', stroke, 'stroke-width': '0.85' }, svg);
+      for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+        svgEl('rect', { x: 6 + c * 19, y: 6 + r * 19, width: 15, height: 15, fill: (r % 2 === 0 && c % 2 === 0) ? fill : 'none', stroke, 'stroke-width': '0.75' }, svg);
       }
     }
     return svg;
   }
 
-  /* ── 1. Compare: Cinematic Split-Canvas Before / After ────────────────── */
+  /* ── 1. Compare: Pure Unboxed Apple Before / After Split ──────────────── */
   function motionCompare(root, s) {
-    const { palette } = setupMotionSurface(root, s, false);
-    const stage = el('div', 'ak-stage', root);
-    const head = buildMotionHeader(stage, s);
-    const split = el('div', 'cmp-split', stage);
+    const { palette } = setupMotionSurface(root, s, false, false);
+    const stage = el('div', 'cmp-stage', root);
     const items = (s.data.items || []).slice(0, 2);
-    const warnSvg = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3.2L2.6 20h18.8L12 3.2z" stroke="#f59e0b" stroke-width="2.1" stroke-linejoin="round"/><path d="M12 9.4v4.6M12 17.2v.2" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>';
-    const okSvg = (c) => `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="${c}" stroke-width="2.1"/><path d="M8 12.2l2.8 2.8L16.2 9.2" stroke="${c}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const warnSvg = '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3.4L2.8 19.8h18.4L12 3.4z" stroke="#f59e0b" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 9.2v4.6M12 16.9v.2" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>';
+    const okSvg = (c) => `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="${c}" stroke-width="1.9"/><path d="M8.2 12.2l2.6 2.6L16 9.4" stroke="${c}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-    const buildPane = (it, idx) => {
+    const buildCol = (it, idx) => {
       const tone = it.tone || (idx === 0 ? 'warn' : 'ok');
       const color = it.color || (tone === 'warn' ? '#f59e0b' : palette[0]);
-      const pane = el('div', `cmp-pane tone-${tone}`, split);
-      pane.style.setProperty('--cmp-c', color);
-      const top = el('div', '', pane);
-      if (it.badge) el('div', 'cmp-eyebrow', top, it.badge);
-      el('div', 'cmp-label', top, it.label || '');
-      if (it.sub) el('div', 'cmp-sub', top, it.sub);
-      const list = el('div', 'cmp-list', pane);
+      const col = el('div', `cmp-col tone-${tone}`, stage);
+      col.style.setProperty('--cmp-c', color);
+      if (it.label) el('div', 'cmp-col-title', col, it.label);
+      const list = el('div', 'cmp-list', col);
       const rows = (it.list || []).map((txt) => {
         const row = el('div', 'cmp-row', list);
         const mk = el('span', 'cmp-mark', row);
@@ -1404,57 +1393,43 @@
         el('span', '', row, txt);
         return row;
       });
-      if (it.metric || it.display) {
-        const ft = el('div', 'cmp-footer', pane);
-        el('span', 'cmp-metric', ft, it.metric || it.display);
-      }
-      return { pane, rows, tone };
+      return { col, rows, tone };
     };
 
-    const left = items[0] ? buildPane(items[0], 0) : null;
-    const divider = el('div', 'cmp-divider', split);
-    const right = items[1] ? buildPane(items[1], 1) : null;
+    const left = items[0] ? buildCol(items[0], 0) : null;
+    const divider = el('div', 'cmp-divider', stage);
+    const right = items[1] ? buildCol(items[1], 1) : null;
 
     const times = s.itemAt && s.itemAt.length >= 2 ? s.itemAt : [0.22, 1.05];
     return (lt) => {
-      if (head) {
-        const hp = smooth(lt / 0.34);
-        head.style.opacity = String(hp);
-        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
-      }
-      const divP = kease(clamp((lt - (times[0] + 0.3)) / 0.45, 0, 1));
+      const divP = kease(clamp((lt - (times[0] + 0.35)) / 0.45, 0, 1));
       divider.style.transform = `scaleY(${divP})`;
-
-      [left, right].forEach((col, ci) => {
-        if (!col) return;
+      [left, right].forEach((c, ci) => {
+        if (!c) return;
         const t0 = times[ci] ?? (0.22 + ci * 0.82);
-        const q = spring(lt - t0, 0.5);
         const arrive = clamp((lt - t0) / 0.22, 0, 1);
-        const dimLeft = ci === 0 && right && col.tone === 'warn'
-          ? 1 - 0.22 * kease(clamp((lt - (times[1] ?? 1.05) - 0.12) / 0.5, 0, 1))
+        const dimLeft = ci === 0 && right && c.tone === 'warn'
+          ? 1 - 0.32 * kease(clamp((lt - (times[1] ?? 1.05) - 0.12) / 0.5, 0, 1))
           : 1;
-        col.pane.style.opacity = String(arrive * dimLeft);
-        col.pane.style.transform = `translateY(${(1 - q) * 24}px)`;
-        col.rows.forEach((r, ri) => {
-          const rp = spring(lt - (t0 + 0.14 + ri * 0.13), 0.44);
-          r.style.opacity = String(clamp((lt - (t0 + 0.14 + ri * 0.13)) / 0.16, 0, 1));
-          r.style.transform = `translateX(${(1 - rp) * -18}px)`;
+        c.col.style.opacity = String(arrive * dimLeft);
+        c.rows.forEach((r, ri) => {
+          const rp = spring(lt - (t0 + 0.12 + ri * 0.14), 0.44);
+          r.style.opacity = String(clamp((lt - (t0 + 0.12 + ri * 0.14)) / 0.16, 0, 1));
+          r.style.transform = `translateY(${(1 - rp) * 16}px)`;
         });
       });
     };
   }
 
-  /* ── 2. Blueprint: High-Density Apple Silicon Die Schematic ───────────── */
+  /* ── 2. Blueprint: Pure Apple M4 Silicon Die + 1px Hairline Callout ───── */
   function motionBlueprint(root, s) {
-    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, true);
+    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, true, false);
     const isLight = !isDark && !isEditorial;
     if (isLight) root.classList.add('bp-light');
-    const stage = el('div', 'ak-stage', root);
-    const head = buildMotionHeader(stage, s, true);
-    const layout = el('div', 'bp-layout', stage);
-    const dieWrap = el('div', 'bp-die-wrap', layout);
-    el('div', 'bp-die-halo', dieWrap);
+    const stage = el('div', 'bp-stage', root);
+    const dieWrap = el('div', 'bp-die-wrap', stage);
     const die = el('div', 'bp-die', dieWrap);
+    if (s.data.title) el('div', 'bp-die-mark', die, s.data.title);
     const items = s.data.items || [];
     const areas = s.data.areas || [];
     if (areas.length) {
@@ -1473,21 +1448,18 @@
       if (it.area) b.style.gridArea = it.area;
       b.style.setProperty('--bp-c', color);
       makeSiliconPattern(b, i, isLight || isEditorial, color);
-      el('div', 'bp-block-badge', b, it.badge || `UNIT ${String(i + 1).padStart(2, '0')}`);
-      el('div', 'bp-block-name', b, it.label || '');
       return { node: b, it, color };
     });
 
-    const leaderSvg = svgEl('svg', { class: 'bp-leader-svg' }, layout);
-    const leaderGlow = svgEl('path', { fill: 'none', stroke: palette[0], 'stroke-width': '5', opacity: '0.25', 'stroke-linecap': 'round' }, leaderSvg);
-    const leaderLine = svgEl('path', { fill: 'none', stroke: palette[0], 'stroke-width': '1.8', 'stroke-linecap': 'round' }, leaderSvg);
-    const leaderDot = svgEl('circle', { r: '5', fill: palette[0] }, leaderSvg);
+    const leaderSvg = svgEl('svg', { class: 'bp-leader-svg' }, stage);
+    const leaderLine = svgEl('path', {
+      fill: 'none',
+      stroke: isLight || isEditorial ? 'rgba(29,29,31,0.45)' : 'rgba(255,255,255,0.48)',
+      'stroke-width': '1.2',
+    }, leaderSvg);
 
-    const detail = el('div', 'bp-detail', layout);
-    const dTag = el('div', 'bp-detail-tag', detail, '');
+    const detail = el('div', 'bp-detail', stage);
     const dTitle = el('div', 'bp-detail-title', detail, '');
-    const dMetric = el('div', 'bp-detail-metric', detail, '');
-    const dSub = el('div', 'bp-detail-sub', detail, '');
     const dSpecs = el('div', 'bp-detail-specs', detail);
 
     const stepSpan = Math.max(0.9, (s.duration - 0.6) / Math.max(1, items.length));
@@ -1495,14 +1467,9 @@
     let lastActive = -1;
 
     return (lt) => {
-      if (head) {
-        const hp = smooth(lt / 0.32);
-        head.style.opacity = String(hp);
-        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
-      }
       const dieQ = spring(lt - 0.08, 0.55);
       die.style.opacity = String(clamp(lt / 0.25, 0, 1));
-      die.style.transform = `scale(${0.92 + 0.08 * dieQ})`;
+      die.style.transform = `scale(${0.94 + 0.06 * dieQ})`;
 
       let k = 0;
       times.forEach((t, i) => { if (lt >= t) k = i; });
@@ -1520,71 +1487,55 @@
       if (!cur) return;
       if (lastActive !== k) {
         lastActive = k;
-        dTag.textContent = cur.it.badge || `SUBSYSTEM ${String(k + 1).padStart(2, '0')}`;
-        dTag.style.color = cur.color;
         dTitle.textContent = cur.it.label || '';
-        dMetric.textContent = cur.it.metric || cur.it.display || '';
-        dMetric.style.display = (cur.it.metric || cur.it.display) ? 'block' : 'none';
-        dMetric.style.color = cur.color;
-        dSub.textContent = cur.it.sub || '';
-        dSub.style.display = cur.it.sub ? 'block' : 'none';
         dSpecs.innerHTML = '';
-        const specs = cur.it.list || [];
-        dSpecs.style.display = specs.length ? 'flex' : 'none';
-        specs.forEach((line) => el('div', 'bp-spec-line', dSpecs, line));
+        (cur.it.list || []).forEach((line) => el('div', 'bp-spec-line', dSpecs, line));
       }
       detail.style.opacity = String(clamp(since / 0.2, 0, 1));
-      detail.style.transform = `translateY(${(1 - spring(since, 0.42)) * 16}px)`;
+      detail.style.transform = `translateY(${(1 - spring(since, 0.42)) * 12}px)`;
 
-      const lr = layout.getBoundingClientRect();
+      // Razor-clean horizontal 1px hairline leader aligned to active block (exact Apple M4 geometry)
+      const sr = stage.getBoundingClientRect();
       const br = cur.node.getBoundingClientRect();
       const dr = detail.getBoundingClientRect();
-      if (lr.width > 10 && br.width > 4) {
-        const x1 = br.right - lr.left + 4;
-        const y1 = br.top + br.height / 2 - lr.top;
-        const x2 = dr.left - lr.left - 10;
-        const y2 = dr.top + dr.height * 0.34 - lr.top;
-        const mx = x1 + (x2 - x1) * 0.52;
-        const dPath = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y2.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-        const len = Math.abs(mx - x1) + Math.abs(y2 - y1) + Math.abs(x2 - mx) + 2;
-        for (const pEl of [leaderGlow, leaderLine]) {
-          pEl.setAttribute('d', dPath);
-          pEl.setAttribute('stroke', cur.color);
-          pEl.setAttribute('stroke-dasharray', len.toFixed(1));
-          pEl.setAttribute('stroke-dashoffset', (len * (1 - u)).toFixed(1));
-        }
-        leaderGlow.setAttribute('opacity', isEditorial ? '0' : '0.26');
-        leaderDot.setAttribute('cx', x1.toFixed(1));
-        leaderDot.setAttribute('cy', y1.toFixed(1));
-        leaderDot.setAttribute('fill', cur.color);
-        leaderDot.setAttribute('opacity', String(clamp(since / 0.15, 0, 1)));
+      if (sr.width > 10 && br.width > 4) {
+        const x1 = br.right - sr.left + 2;
+        const y1 = br.top + br.height / 2 - sr.top;
+        const x2 = dr.left - sr.left - 12;
+        const y2 = dr.top + 18 - sr.top;
+        const mx = x1 + (x2 - x1) * 0.45;
+        const dPath = Math.abs(y2 - y1) < 28
+          ? `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y1.toFixed(1)}`
+          : `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y2.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+        const len = Math.abs(x2 - x1) + Math.abs(y2 - y1) + 4;
+        leaderLine.setAttribute('d', dPath);
+        leaderLine.setAttribute('stroke-dasharray', len.toFixed(1));
+        leaderLine.setAttribute('stroke-dashoffset', (len * (1 - u)).toFixed(1));
       }
     };
   }
 
-  /* ── 3. Routing: Private Cloud Compute Constellation + Aura Gate ──────── */
+  /* ── 3. Routing: WWDC24 Constellation Mesh + Aura Halo + Unboxed Nodes ── */
   function motionRouting(root, s) {
-    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false);
+    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false, false);
 
-    // Full-bleed WWDC24 Private Cloud Compute constellation mesh backdrop
     if (!isEditorial) {
       const mesh = svgEl('svg', { class: 'rt-mesh-svg', viewBox: '0 0 1280 720', preserveAspectRatio: 'xMidYMid slice' }, root);
       let seed = 42;
       const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       const pts = [];
-      for (let i = 0; i < 64; i++) {
+      for (let i = 0; i < 82; i++) {
         const x = rnd() * 1280;
         const y = rnd() * 720;
-        // Leave calm breathing room around center aura
-        if (Math.hypot((x - 560) / 210, (y - 390) / 180) < 0.85) continue;
+        if (Math.hypot((x - 560) / 230, (y - 380) / 210) < 0.92) continue;
         pts.push([x, y]);
       }
-      const lineCol = isDark ? 'rgba(255,255,255,0.085)' : 'rgba(15,23,42,0.075)';
-      const dotCol = isDark ? 'rgba(255,255,255,0.24)' : 'rgba(15,23,42,0.22)';
+      const lineCol = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.08)';
+      const dotCol = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.28)';
       for (let i = 0; i < pts.length; i++) {
         for (let j = i + 1; j < pts.length; j++) {
           const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
-          if (d < 165) {
+          if (d < 155) {
             svgEl('line', {
               x1: pts[i][0].toFixed(1), y1: pts[i][1].toFixed(1),
               x2: pts[j][0].toFixed(1), y2: pts[j][1].toFixed(1),
@@ -1593,7 +1544,7 @@
           }
         }
       }
-      pts.forEach(([x, y]) => svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: '2.2', fill: dotCol }, mesh));
+      pts.forEach(([x, y]) => svgEl('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: '2', fill: dotCol }, mesh));
     }
 
     const stage = el('div', 'ak-stage', root);
@@ -1601,45 +1552,39 @@
     const canvas = el('div', 'rt-canvas', stage);
     const svg = svgEl('svg', { class: 'rt-svg' }, canvas);
 
-    const inpSpec = s.data.input || { label: 'User Request', sub: 'Context + prompt payload', icon: 'terminal' };
+    const inpSpec = s.data.input || { label: 'Your Request', icon: 'terminal' };
     const inNode = el('div', 'rt-node', canvas);
     makeSquircle(inNode, inpSpec.icon || 'terminal', palette[0]);
     el('div', 'rt-branch-title', inNode, inpSpec.label);
-    if (inpSpec.sub) el('div', 'rt-branch-sub', inNode, inpSpec.sub);
 
-    const gateSpec = s.data.gate || { label: 'On-Device Gate', sub: 'Zero-retention policy check', icon: 'shield' };
+    const gateSpec = s.data.gate || { label: 'Private Cloud Compute', icon: 'shield' };
     const gate = el('div', 'rt-gate', canvas);
     const aura = el('div', 'rt-gate-aura', gate);
     const core = el('div', 'rt-gate-core', aura);
     const gIc = el('div', 'rt-glyph', core);
     maskIcon(gIc, gateSpec.icon || 'shield');
     el('div', 'rt-branch-title', gate, gateSpec.label);
-    if (gateSpec.sub) el('div', 'rt-branch-sub', gate, gateSpec.sub);
 
     const branchCol = el('div', 'rt-branches', canvas);
     const items = s.data.items || [];
     const branches = items.map((it, i) => {
       const color = it.color || palette[i % palette.length];
-      const card = el('div', 'rt-branch', branchCol);
-      card.style.setProperty('--rt-c', color);
-      makeSquircle(card, (s.icons && s.icons[i]) || it.icon || 'check', color);
-      const body = el('div', 'rt-branch-body', card);
+      const row = el('div', 'rt-branch', branchCol);
+      makeSquircle(row, (s.icons && s.icons[i]) || it.icon || 'check', color);
+      const body = el('div', '', row);
       el('div', 'rt-branch-title', body, it.label || '');
       if (it.sub) el('div', 'rt-branch-sub', body, it.sub);
-      if (it.badge) el('span', 'rt-badge', card, it.badge);
-      const glowEl = svgEl('path', { fill: 'none', stroke: color, 'stroke-width': '8', opacity: '0.18', 'stroke-linecap': 'round' }, svg);
-      const pathEl = svgEl('path', { fill: 'none', stroke: color, 'stroke-width': '2.6', 'stroke-linecap': 'round' }, svg);
-      const pulseEl = svgEl('circle', { r: '6', fill: '#ffffff', stroke: color, 'stroke-width': '3', opacity: '0' }, svg);
-      return { card, color, glowEl, pathEl, pulseEl };
+      const pathEl = svgEl('path', { fill: 'none', stroke: color, 'stroke-width': '2', 'stroke-linecap': 'round' }, svg);
+      const pulseEl = svgEl('circle', { r: '4.5', fill: color, opacity: '0' }, svg);
+      return { row, color, pathEl, pulseEl };
     });
 
     const inPath = svgEl('path', {
       fill: 'none',
-      stroke: isDark ? 'rgba(255,255,255,0.45)' : 'rgba(29,29,31,0.3)',
-      'stroke-width': '2.5',
+      stroke: isDark ? 'rgba(255,255,255,0.36)' : 'rgba(29,29,31,0.28)',
+      'stroke-width': '2',
       'stroke-linecap': 'round',
     }, svg);
-    const inPulse = svgEl('circle', { r: '6', fill: '#ffffff', stroke: palette[0], 'stroke-width': '3', opacity: '0' }, svg);
 
     const times = s.itemAt && s.itemAt.length === items.length
       ? s.itemAt
@@ -1657,55 +1602,48 @@
       if (head) {
         const hp = smooth(lt / 0.32);
         head.style.opacity = String(hp);
-        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
+        head.style.transform = `translateY(${(1 - hp) * 12}px)`;
       }
       const inQ = spring(lt - 0.12, 0.46);
       inNode.style.opacity = String(clamp((lt - 0.12) / 0.18, 0, 1));
-      inNode.style.transform = `translateX(${(1 - inQ) * -28}px)`;
+      inNode.style.transform = `translateX(${(1 - inQ) * -22}px)`;
 
-      const gQ = spring(lt - 0.48, 0.48);
-      gate.style.opacity = String(clamp((lt - 0.48) / 0.2, 0, 1));
-      gate.style.transform = `scale(${0.86 + 0.14 * gQ})`;
+      const gQ = spring(lt - 0.45, 0.5);
+      gate.style.opacity = String(clamp((lt - 0.45) / 0.2, 0, 1));
+      gate.style.transform = `scale(${0.88 + 0.12 * gQ})`;
 
       const cr = canvas.getBoundingClientRect();
-      const ir = inNode.getBoundingClientRect();
-      const gr = core.getBoundingClientRect();
+      const ir = inNode.querySelector('.ak-squircle').getBoundingClientRect();
+      const gr = aura.getBoundingClientRect();
       if (cr.width > 10 && ir.width > 4 && gr.width > 4) {
-        const ix = ir.right - cr.left;
+        const ix = ir.right - cr.left + 12;
         const iy = ir.top + ir.height / 2 - cr.top;
-        const gxL = gr.left - cr.left;
-        const gxR = gr.right - cr.left;
+        const gxL = gr.left - cr.left + gr.width * 0.18;
+        const gxR = gr.right - cr.left - gr.width * 0.18;
         const gy = gr.top + gr.height / 2 - cr.top;
         const lenIn = Math.max(10, Math.hypot(gxL - ix, gy - iy));
-        const inP = kease(clamp((lt - 0.32) / 0.38, 0, 1));
+        const inP = kease(clamp((lt - 0.3) / 0.38, 0, 1));
         inPath.setAttribute('d', `M ${ix.toFixed(1)} ${iy.toFixed(1)} L ${gxL.toFixed(1)} ${gy.toFixed(1)}`);
         inPath.setAttribute('stroke-dasharray', lenIn.toFixed(1));
         inPath.setAttribute('stroke-dashoffset', (lenIn * (1 - inP)).toFixed(1));
-        const pIn = clamp((lt - 0.32) / 0.42, 0, 1);
-        inPulse.setAttribute('cx', (ix + (gxL - ix) * pIn).toFixed(1));
-        inPulse.setAttribute('cy', (iy + (gy - iy) * pIn).toFixed(1));
-        inPulse.setAttribute('opacity', String(pIn > 0.02 && pIn < 0.98 ? 1 : 0));
 
         branches.forEach((b, i) => {
           const t0 = times[i] ?? (0.9 + i * 0.4);
           const bq = spring(lt - t0, 0.46);
-          b.card.style.opacity = String(clamp((lt - t0) / 0.2, 0, 1));
-          b.card.style.transform = `translateX(${(1 - bq) * 26}px)`;
+          b.row.style.opacity = String(clamp((lt - t0) / 0.2, 0, 1));
+          b.row.style.transform = `translateX(${(1 - bq) * 22}px)`;
 
-          const br = b.card.getBoundingClientRect();
-          const bx = br.left - cr.left;
+          const br = b.row.querySelector('.ak-squircle').getBoundingClientRect();
+          const bx = br.left - cr.left - 12;
           const by = br.top + br.height / 2 - cr.top;
           const cx1 = gxR + (bx - gxR) * 0.54;
           const cx2 = gxR + (bx - gxR) * 0.46;
           const dStr = `M ${gxR.toFixed(1)} ${gy.toFixed(1)} C ${cx1.toFixed(1)} ${gy.toFixed(1)}, ${cx2.toFixed(1)} ${by.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}`;
           const approxLen = Math.hypot(bx - gxR, by - gy) * 1.2 + 24;
           const drawP = kease(clamp((lt - (t0 - 0.22)) / 0.44, 0, 1));
-          for (const pEl of [b.glowEl, b.pathEl]) {
-            pEl.setAttribute('d', dStr);
-            pEl.setAttribute('stroke-dasharray', approxLen.toFixed(1));
-            pEl.setAttribute('stroke-dashoffset', (approxLen * (1 - drawP)).toFixed(1));
-          }
-          b.glowEl.setAttribute('opacity', isEditorial ? '0' : '0.18');
+          b.pathEl.setAttribute('d', dStr);
+          b.pathEl.setAttribute('stroke-dasharray', approxLen.toFixed(1));
+          b.pathEl.setAttribute('stroke-dashoffset', (approxLen * (1 - drawP)).toFixed(1));
 
           const pulseU = clamp((lt - (t0 - 0.16)) / 0.48, 0, 1);
           const [px, py] = evalCubic([gxR, gy], [cx1, gy], [cx2, by], [bx, by], kease(pulseU));
@@ -1717,46 +1655,36 @@
     };
   }
 
-  /* ── 4. Curve: Apple Silicon 2-Axis Performance-per-Watt Efficiency ───── */
+  /* ── 4. Curve: Pure Apple WWDC22 Performance vs. Power (Zero Fill) ────── */
   function motionCurve(root, s) {
-    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false);
+    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false, false);
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s);
     const box = el('div', 'crv-box', stage);
-    const svg = svgEl('svg', { class: 'crv-svg', viewBox: '0 0 1160 560' }, box);
+    const svg = svgEl('svg', { class: 'crv-svg', viewBox: '0 0 1140 560' }, box);
     const defs = svgEl('defs', null, svg);
     const gid = `crv${bentoSeq++}`;
 
-    // Soft curve glow filter for non-editorial modes
-    const filt = svgEl('filter', { id: `${gid}-glow`, x: '-15%', y: '-15%', width: '130%', height: '130%' }, defs);
-    svgEl('feGaussianBlur', { stdDeviation: '5', result: 'blur' }, filt);
-    const fm = svgEl('feMerge', null, filt);
-    svgEl('feMergeNode', { in: 'blur' }, fm);
-    svgEl('feMergeNode', { in: 'SourceGraphic' }, fm);
-
     const padL = 112, padR = 175, padT = 36, padB = 82;
-    const plotW = 1160 - padL - padR;
+    const plotW = 1140 - padL - padR;
     const plotH = 560 - padT - padB;
     const mapX = (nx) => padL + clamp(nx, 0, 1) * plotW;
     const mapY = (ny) => padT + (1 - clamp(ny, 0, 1)) * plotH;
 
-    const axisColor = isDark ? 'rgba(255,255,255,0.34)' : 'rgba(29,29,31,0.36)';
-    const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(29,29,31,0.075)';
+    const axisColor = isDark ? 'rgba(255,255,255,0.38)' : 'rgba(29,29,31,0.38)';
     [0.25, 0.5, 0.75, 1.0].forEach((f, idx) => {
       const y = mapY(f);
-      svgEl('line', { x1: padL, y1: y.toFixed(1), x2: padL + plotW, y2: y.toFixed(1), stroke: gridColor, 'stroke-width': '1', 'stroke-dasharray': '4 6' }, svg);
       const t = svgEl('text', { x: padL - 14, y: (y + 4).toFixed(1), 'text-anchor': 'end', class: 'crv-tick' }, svg);
       t.textContent = String((idx + 1) * 30);
     });
     [0, 0.25, 0.5, 0.75, 1.0].forEach((f, idx) => {
       const x = mapX(f);
-      svgEl('line', { x1: x.toFixed(1), y1: padT + plotH, x2: x.toFixed(1), y2: padT + plotH + 6, stroke: axisColor, 'stroke-width': '1.5' }, svg);
       const t = svgEl('text', { x: x.toFixed(1), y: (padT + plotH + 24).toFixed(1), 'text-anchor': 'middle', class: 'crv-tick' }, svg);
       t.textContent = String(idx * 10);
     });
 
-    svgEl('line', { x1: padL, y1: padT, x2: padL, y2: padT + plotH, stroke: axisColor, 'stroke-width': '2' }, svg);
-    svgEl('line', { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH, stroke: axisColor, 'stroke-width': '2' }, svg);
+    svgEl('line', { x1: padL, y1: padT, x2: padL, y2: padT + plotH, stroke: axisColor, 'stroke-width': '1.5' }, svg);
+    svgEl('line', { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH, stroke: axisColor, 'stroke-width': '1.5' }, svg);
 
     const xLbl = svgEl('text', { x: padL + plotW / 2, y: 560 - 16, 'text-anchor': 'middle', class: 'crv-axis-label' }, svg);
     xLbl.textContent = s.data.xAxis || 'Power consumption (watts)';
@@ -1767,11 +1695,11 @@
     }, svg);
     yLbl.textContent = s.data.yAxis || 'Relative performance';
 
-    const defaultHero = [[0.08, 0.34], [0.16, 0.64], [0.26, 0.82], [0.36, 0.93], [0.45, 0.98]];
+    const defaultHero = [[0.08, 0.36], [0.16, 0.66], [0.26, 0.84], [0.36, 0.94], [0.44, 0.98]];
     const defaultBase = [[0.18, 0.24], [0.34, 0.44], [0.50, 0.60], [0.68, 0.72], [0.86, 0.80]];
     const items = (s.data.items && s.data.items.length ? s.data.items : [
-      { label: 'Our Engine', featured: true, points: defaultHero },
-      { label: 'Baseline', points: defaultBase },
+      { label: 'M2', featured: true, points: defaultHero },
+      { label: '10-core PC laptop chip', points: defaultBase },
     ]);
 
     const smoothPath = (pts) => {
@@ -1809,11 +1737,10 @@
     const curves = items.map((it, i) => {
       const isHero = i === heroIdx;
       const pts = (it.points && it.points.length >= 2) ? it.points : (isHero ? defaultHero : defaultBase);
-      const { d, end, coords } = smoothPath(pts);
+      const { d, end } = smoothPath(pts);
       const cA = it.color || palette[0];
       const cB = it.color2 || palette[1];
-      let stroke = isDark ? 'rgba(255,255,255,0.42)' : 'rgba(29,29,31,0.42)';
-      let area = null;
+      let stroke = isDark ? 'rgba(255,255,255,0.44)' : 'rgba(29,29,31,0.42)';
       if (isHero) {
         if (isEditorial) {
           stroke = cA;
@@ -1822,28 +1749,22 @@
           svgEl('stop', { offset: '0%', 'stop-color': cA }, lg);
           svgEl('stop', { offset: '100%', 'stop-color': cB }, lg);
           stroke = `url(#${gid}-stroke-${i})`;
-          const ag = svgEl('linearGradient', { id: `${gid}-area-${i}`, x1: '0%', y1: '0%', x2: '0%', y2: '100%' }, defs);
-          svgEl('stop', { offset: '0%', 'stop-color': cA, 'stop-opacity': isDark ? '0.3' : '0.2' }, ag);
-          svgEl('stop', { offset: '100%', 'stop-color': cA, 'stop-opacity': '0' }, ag);
-          const areaD = `${d} L ${end[0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
-          area = svgEl('path', { d: areaD, fill: `url(#${gid}-area-${i})`, opacity: '0' }, svg);
         }
       }
       const path = svgEl('path', {
         d, fill: 'none', stroke,
-        'stroke-width': isHero ? '6.5' : '3.4',
+        'stroke-width': isHero ? '4.5' : '2.8',
         'stroke-linecap': 'round',
-        ...(isHero && !isEditorial ? { filter: `url(#${gid}-glow)` } : {}),
       }, svg);
-      const dot = isHero ? svgEl('circle', { cx: end[0].toFixed(1), cy: end[1].toFixed(1), r: '7', fill: '#ffffff', stroke: isEditorial ? cA : cB, 'stroke-width': '3.5', opacity: '0' }, svg) : null;
+      const dot = isHero ? svgEl('circle', { cx: end[0].toFixed(1), cy: end[1].toFixed(1), r: '4.5', fill: isEditorial ? cA : cB, opacity: '0' }, svg) : null;
       const lbl = svgEl('text', {
-        x: (isHero ? end[0] - 4 : end[0] + 18).toFixed(1),
-        y: (isHero ? end[1] - 18 : end[1] + 7).toFixed(1),
+        x: (isHero ? end[0] + 12 : end[0] + 14).toFixed(1),
+        y: (isHero ? end[1] + 5 : end[1] + 6).toFixed(1),
         class: `crv-curve-label${isHero ? '' : ' muted'}`,
         opacity: '0',
       }, svg);
       lbl.textContent = it.label || '';
-      return { path, area, dot, lbl, isHero, pts, at: isHero ? 0.65 : 0.25 };
+      return { path, dot, lbl, isHero, pts, at: isHero ? 0.65 : 0.25 };
     });
 
     let calloutG = null;
@@ -1858,17 +1779,17 @@
       calloutLine = svgEl('line', {
         x1: cxPx.toFixed(1), y1: (yTop + 8).toFixed(1),
         x2: cxPx.toFixed(1), y2: (yBot - 6).toFixed(1),
-        stroke: isDark ? 'rgba(255,255,255,0.68)' : 'rgba(29,29,31,0.58)',
-        'stroke-width': '2.4',
-        'stroke-dasharray': '4 6',
+        stroke: isDark ? 'rgba(255,255,255,0.58)' : 'rgba(29,29,31,0.48)',
+        'stroke-width': '2',
+        'stroke-dasharray': '3 6',
         opacity: '0',
       }, svg);
       calloutG = svgEl('g', { opacity: '0' }, svg);
-      const midY = yTop + (yBot - yTop) * 0.38;
-      const valTxt = svgEl('text', { x: (cxPx + 20).toFixed(1), y: midY.toFixed(1), class: 'crv-callout-val' }, calloutG);
+      const midY = yTop + (yBot - yTop) * 0.56;
+      const valTxt = svgEl('text', { x: (cxPx + 18).toFixed(1), y: midY.toFixed(1), class: 'crv-callout-val' }, calloutG);
       valTxt.textContent = s.data.callout.value;
       if (s.data.callout.label) {
-        const subTxt = svgEl('text', { x: (cxPx + 20).toFixed(1), y: (midY + 23).toFixed(1), class: 'crv-callout-sub' }, calloutG);
+        const subTxt = svgEl('text', { x: (cxPx + 18).toFixed(1), y: (midY + 24).toFixed(1), class: 'crv-callout-sub' }, calloutG);
         subTxt.textContent = s.data.callout.label;
       }
     }
@@ -1886,12 +1807,11 @@
       if (head) {
         const hp = smooth(lt / 0.32);
         head.style.opacity = String(hp);
-        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
+        head.style.transform = `translateY(${(1 - hp) * 12}px)`;
       }
       curves.forEach((c) => {
         const p = kease(clamp((lt - c.at) / 0.85, 0, 1));
         c.path.setAttribute('stroke-dashoffset', (c.len * (1 - p)).toFixed(1));
-        if (c.area) c.area.setAttribute('opacity', String(clamp((lt - c.at - 0.35) / 0.5, 0, 1)));
         const endA = clamp((lt - c.at - 0.65) / 0.25, 0, 1);
         if (c.dot) c.dot.setAttribute('opacity', String(endA));
         c.lbl.setAttribute('opacity', String(endA));
@@ -1904,9 +1824,9 @@
     };
   }
 
-  /* ── 5. Layers: 3D Extruded Isometric Liquid Glass Stack ──────────────── */
+  /* ── 5. Layers: Floating 3D Translucent Planes + Unboxed Callouts ─────── */
   function motionLayers(root, s) {
-    const { palette } = setupMotionSurface(root, s, false);
+    const { palette } = setupMotionSurface(root, s, false, true);
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s, true);
     const grid = el('div', 'lay-grid', stage);
@@ -1914,24 +1834,23 @@
     const rail = el('div', 'lay-rail', grid);
     const items = (s.data.items || []).slice(0, 5);
     const H = film.canvas.height;
+    const defaultGlyphs = ['sparkles', 'layers', 'shield', 'cpu', 'globe'];
 
     const planes = items.map((it, i) => {
       const color = it.color || palette[i % palette.length];
       const plane = el('div', 'lay-plane', isoStage);
       plane.style.setProperty('--lay-c', color);
       plane.style.zIndex = String(items.length - i);
-      const top = el('div', 'lay-plane-top', plane);
-      el('div', 'lay-plane-num', top, it.badge || `L${String(items.length - i).padStart(2, '0')}`);
-      el('div', 'lay-plane-dot', top);
-      el('div', 'lay-plane-label', plane, it.label || '');
+      const ic = el('div', 'lay-plane-glyph', plane);
+      maskIcon(ic, (s.icons && s.icons[i]) || it.icon || defaultGlyphs[i % defaultGlyphs.length]);
 
-      const card = el('div', 'lay-item', rail);
-      card.style.setProperty('--lay-c', color);
-      el('div', 'lay-item-pill', card, it.badge || String(i + 1).padStart(2, '0'));
-      const body = el('div', '', card);
+      const row = el('div', 'lay-item', rail);
+      row.style.setProperty('--lay-c', color);
+      el('span', 'lay-item-dot', row);
+      const body = el('div', '', row);
       el('div', 'lay-item-title', body, it.label || '');
       if (it.sub) el('div', 'lay-item-sub', body, it.sub);
-      return { plane, card, color };
+      return { plane, row, color };
     });
 
     const stepSpan = Math.max(0.85, (s.duration - 1.0) / Math.max(1, items.length));
@@ -1941,11 +1860,11 @@
       if (head) {
         const hp = smooth(lt / 0.32);
         head.style.opacity = String(hp);
-        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
+        head.style.transform = `translateY(${(1 - hp) * 12}px)`;
       }
       const explode = kease(clamp((lt - 0.22) / 0.72, 0, 1));
-      const baseGap = H * 0.02;
-      const openGap = H * (items.length >= 5 ? 0.084 : 0.106);
+      const baseGap = H * 0.022;
+      const openGap = H * (items.length >= 5 ? 0.095 : 0.12);
       const gap = baseGap + (openGap - baseGap) * explode;
       const mid = (planes.length - 1) / 2;
 
@@ -1954,60 +1873,58 @@
 
       planes.forEach((p, i) => {
         const isAct = activeIdx === i;
-        const lift = isAct ? -H * 0.016 : 0;
+        const lift = isAct ? -H * 0.014 : 0;
         const dy = (i - mid) * gap + lift;
         const arrive = clamp((lt - (0.06 + i * 0.06)) / 0.2, 0, 1);
-        const dim = activeIdx < 0 ? 1 : (isAct ? 1 : 0.52);
+        const dim = activeIdx < 0 ? 1 : (isAct ? 1 : 0.48);
         p.plane.classList.toggle('active', isAct);
         p.plane.style.opacity = String(arrive * dim);
         p.plane.style.transform = `translateY(${dy.toFixed(1)}px) rotateX(55deg) rotateZ(-36deg) scale(${isAct ? 1.05 : 1})`;
 
-        const cardArrive = spring(lt - (0.32 + i * 0.09), 0.48);
-        p.card.classList.toggle('active', isAct);
-        p.card.style.opacity = String(clamp((lt - (0.32 + i * 0.09)) / 0.2, 0, 1) * (activeIdx < 0 ? 1 : (isAct ? 1 : 0.54)));
-        p.card.style.transform = `translateX(${((1 - cardArrive) * 26 + (isAct ? -10 : 0)).toFixed(1)}px)`;
+        const cardArrive = spring(lt - (0.3 + i * 0.09), 0.48);
+        p.row.style.opacity = String(clamp((lt - (0.3 + i * 0.09)) / 0.2, 0, 1) * (activeIdx < 0 ? 1 : (isAct ? 1 : 0.36)));
+        p.row.style.transform = `translateX(${((1 - cardArrive) * 20).toFixed(1)}px)`;
       });
     };
   }
 
-  /* ── 6. Reflow: WWDC25 Liquid Glass Grid-to-Subset Narrowing ──────────── */
+  /* ── 6. Reflow: WWDC25 Oversized Lush Icon Grid Narrowing ─────────────── */
   function motionReflow(root, s) {
-    const { palette } = setupMotionSurface(root, s, false);
+    const { palette } = setupMotionSurface(root, s, false, true);
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s);
     const field = el('div', 'rfl-field', stage);
     const items = s.data.items || [];
     const W = film.canvas.width;
     const H = film.canvas.height;
-    const fieldW = W * 0.876;
-    const fieldH = H * (film.subtitleSafeZone ? 0.56 : 0.65);
+    const fieldW = W * 0.86;
+    const fieldH = H * (head ? (film.subtitleSafeZone ? 0.56 : 0.66) : (film.subtitleSafeZone ? 0.72 : 0.82));
 
     const cols = items.length <= 6 ? 3 : items.length <= 8 ? 4 : items.length <= 12 ? 4 : 5;
     const rows = Math.max(1, Math.ceil(items.length / cols));
-    const tileS = Math.min(H * 0.148, (fieldW * 0.72) / cols, (fieldH * 0.76) / rows);
-    const gapX = tileS * 0.55;
-    const gapY = tileS * 0.56;
+    const tileS = Math.min(H * 0.19, (fieldW * 0.76) / cols, (fieldH * 0.78) / rows);
+    const gapX = tileS * 0.42;
+    const gapY = tileS * 0.44;
     const gridW = cols * tileS + (cols - 1) * gapX;
     const gridH = rows * tileS + (rows - 1) * gapY;
     const gx0 = (fieldW - gridW) / 2;
-    const gy0 = (fieldH - gridH) / 2 - H * 0.012;
+    const gy0 = (fieldH - gridH) / 2;
 
     const keepers = items.map((it, i) => (it.keep ? i : -1)).filter((i) => i >= 0);
     const keepList = keepers.length ? keepers : items.slice(0, Math.min(3, items.length)).map((_, i) => i);
-    const keepScale = 1.56;
+    const keepScale = 1.62;
     const heroS = tileS * keepScale;
-    const heroGap = heroS * 0.58;
+    const heroGap = heroS * 0.44;
     const heroTotalW = keepList.length * heroS + (keepList.length - 1) * heroGap;
     const hx0 = (fieldW - heroTotalW) / 2;
-    const hy0 = (fieldH - heroS) / 2 - H * 0.032;
+    const hy0 = (fieldH - heroS) / 2 - H * 0.015;
 
     const nodes = items.map((it, i) => {
       const color = it.color || palette[i % palette.length];
       const t = el('div', 'rfl-tile', field);
       t.style.width = `${tileS}px`;
       makeSquircle(t, (s.icons && s.icons[i]) || it.icon || 'sparkles', color);
-      const lab = el('div', 'rfl-label', t, it.label || '');
-      const sub = it.sub ? el('div', 'rfl-sub', t, it.sub) : null;
+      const lab = it.label ? el('div', 'rfl-label', t, it.label) : null;
 
       const c = i % cols;
       const r = Math.floor(i / cols);
@@ -2021,7 +1938,7 @@
       const flyY = (dy / dist) * H * 0.55;
       const tx = keepPos >= 0 ? hx0 + keepPos * (heroS + heroGap) + (heroS - tileS) / 2 : x0;
       const ty = keepPos >= 0 ? hy0 + (heroS - tileS) / 2 : y0;
-      return { t, lab, sub, x0, y0, tx, ty, flyX, flyY, keep: keepPos >= 0, i };
+      return { t, lab, x0, y0, tx, ty, flyX, flyY, keep: keepPos >= 0, i };
     });
 
     const narrowAt = (s.itemAt && s.itemAt[0]) ?? 1.25;
@@ -2029,23 +1946,23 @@
       if (head) {
         const hp = smooth(lt / 0.32);
         head.style.opacity = String(hp);
-        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
+        head.style.transform = `translateY(${(1 - hp) * 12}px)`;
       }
       const nar = kease(clamp((lt - narrowAt) / 0.55, 0, 1));
-      const subP = clamp((lt - narrowAt - 0.32) / 0.32, 0, 1);
+      const labP = clamp((lt - narrowAt - 0.25) / 0.3, 0, 1);
 
       for (const n of nodes) {
-        const arrive = clamp((lt - (0.06 + n.i * 0.032)) / 0.22, 0, 1);
-        const arQ = spring(lt - (0.06 + n.i * 0.032), 0.44);
+        const arrive = clamp((lt - (0.05 + n.i * 0.028)) / 0.22, 0, 1);
+        const arQ = spring(lt - (0.05 + n.i * 0.028), 0.44);
         if (n.keep) {
           const x = n.x0 + (n.tx - n.x0) * nar;
           const y = n.y0 + (n.ty - n.y0) * nar;
-          const sc = (0.82 + 0.18 * arQ) * (1 + (keepScale - 1) * nar);
+          const sc = (0.84 + 0.16 * arQ) * (1 + (keepScale - 1) * nar);
           n.t.style.left = `${x.toFixed(1)}px`;
           n.t.style.top = `${y.toFixed(1)}px`;
           n.t.style.opacity = String(arrive);
           n.t.style.transform = `scale(${sc.toFixed(3)})`;
-          if (n.sub) n.sub.style.opacity = String(subP);
+          if (n.lab) n.lab.style.opacity = String(labP);
         } else {
           const x = n.x0 + n.flyX * nar;
           const y = n.y0 + n.flyY * nar;
@@ -2053,7 +1970,8 @@
           n.t.style.left = `${x.toFixed(1)}px`;
           n.t.style.top = `${y.toFixed(1)}px`;
           n.t.style.opacity = String(arrive * fade);
-          n.t.style.transform = `scale(${(0.82 + 0.18 * arQ) * (1 - 0.2 * nar)})`;
+          n.t.style.transform = `scale(${(0.84 + 0.16 * arQ) * (1 - 0.2 * nar)})`;
+          if (n.lab) n.lab.style.opacity = '0';
           if (nar > 0.05) n.t.dataset.knTicker = '1';
           else delete n.t.dataset.knTicker;
         }
@@ -2061,11 +1979,10 @@
     };
   }
 
-  /* ── 7. Agenda: WWDC24 Chapter Index Stack ────────────────────────────── */
+  /* ── 7. Agenda: Pure WWDC24 Chapter Index Stack ───────────────────────── */
   function motionAgenda(root, s) {
-    const { palette } = setupMotionSurface(root, s, false);
+    const { palette } = setupMotionSurface(root, s, false, false);
     const wrap = el('div', 'ag-wrap', root);
-    const kicker = s.data.subtitle || s.data.title ? el('div', 'ag-kicker', wrap, s.data.subtitle || s.data.title) : null;
     const list = el('div', 'ag-list', wrap);
     const items = s.data.items || [];
     const rows = items.map((it, i) => {
@@ -2089,24 +2006,23 @@
     const times = s.itemAt && s.itemAt.length ? s.itemAt : items.map((_, i) => 0.32 + i * stepSpan);
 
     return (lt) => {
-      if (kicker) kicker.style.opacity = String(smooth(lt / 0.3));
       let activeIdx = hasStaticActive ? s.data.active : -1;
       if (!hasStaticActive) {
         times.forEach((t, i) => { if (lt >= t) activeIdx = i; });
       }
       rows.forEach((r, i) => {
-        const arrive = clamp((lt - (0.05 + i * 0.065)) / 0.24, 0, 1);
-        const q = spring(lt - (0.05 + i * 0.065), 0.48);
+        const arrive = clamp((lt - (0.04 + i * 0.06)) / 0.24, 0, 1);
+        const q = spring(lt - (0.04 + i * 0.06), 0.48);
         const isAct = activeIdx === i;
-        const op = activeIdx < 0 ? 1 : (isAct ? 1 : 0.26);
+        const op = activeIdx < 0 ? 1 : (isAct ? 1 : 0.34);
         r.row.style.opacity = String(arrive * op);
-        r.row.style.transform = `translateY(${(1 - q) * 20}px) scale(${isAct ? 1.07 : 0.97})`;
+        r.row.style.transform = `translateY(${(1 - q) * 16}px)`;
         r.row.style.color = isAct && !items[i].display ? r.color : '';
       });
     };
   }
 
-  /* ── 8. RSVP: WWDC25 Luminous Bokeh Kinetic Verb Chain ────────────────── */
+  /* ── 8. RSVP: WWDC25 Pure Center-Locked Feature / Verb Punch ──────────── */
   function motionRsvp(root, s) {
     const palette = themePalette();
     const isEditorial = film.theme?.surfaceStyle === 'editorial';
@@ -2117,7 +2033,6 @@
       el('span', 'ea-1', bar); el('span', 'ea-2', bar); el('span', 'ea-3', bar);
     }
     const stage = el('div', 'rsvp-stage', root);
-    const eyebrow = el('div', 'rsvp-eyebrow', stage, '');
     const word = el('div', 'rsvp-word', stage, '');
     const sub = el('div', 'rsvp-sub', stage, '');
     const items = s.data.items && s.data.items.length ? s.data.items : [{ label: s.data.title || 'Faster.' }];
@@ -2145,75 +2060,62 @@
           if (useAccentBg) {
             bg.style.background = accent;
             word.style.color = '#ffffff';
-            eyebrow.style.color = 'rgba(255,255,255,0.85)';
-            sub.style.color = 'rgba(255,255,255,0.9)';
+            sub.style.color = 'rgba(255,255,255,0.88)';
           } else if (darkBeat) {
             bg.style.background = '#171614';
             word.style.color = '#F5F1E8';
-            eyebrow.style.color = accent;
             sub.style.color = '#a8a29e';
           } else {
             bg.style.background = 'var(--brand-bg)';
             word.style.color = 'var(--brand-ink)';
-            eyebrow.style.color = accent;
             sub.style.color = 'var(--brand-ink-soft)';
           }
         } else if (useAccentBg) {
-          // Luminous WWDC25 bokeh-wash canvas with electric gradient display type (like Call Screening!)
           if (baseDark) {
-            bg.style.background = `radial-gradient(62% 60% at 24% 20%, color-mix(in srgb, ${accent} 44%, transparent), transparent 64%), radial-gradient(58% 60% at 78% 82%, color-mix(in srgb, ${accent2} 36%, transparent), transparent 64%), #05070e`;
-            word.style.background = `linear-gradient(100deg, #ffffff 0%, color-mix(in srgb, ${accent} 42%, #ffffff) 60%, color-mix(in srgb, ${accent2} 52%, #ffffff) 100%)`;
+            bg.style.background = `radial-gradient(65% 60% at 22% 16%, color-mix(in srgb, ${accent} 32%, transparent), transparent 64%), radial-gradient(60% 58% at 80% 84%, color-mix(in srgb, ${accent2} 26%, transparent), transparent 64%), #04060c`;
+            word.style.background = `linear-gradient(98deg, #ffffff 0%, ${accent} 58%, ${accent2} 100%)`;
             word.style.webkitBackgroundClip = 'text';
             word.style.backgroundClip = 'text';
             word.style.color = 'transparent';
-            eyebrow.style.color = accent;
-            sub.style.color = 'rgba(241,245,249,0.82)';
+            sub.style.color = 'rgba(241,245,249,0.75)';
           } else {
-            bg.style.background = `radial-gradient(62% 58% at 18% 12%, color-mix(in srgb, ${accent} 28%, transparent), transparent 64%), radial-gradient(60% 56% at 84% 88%, color-mix(in srgb, ${accent2} 22%, transparent), transparent 64%), radial-gradient(55% 48% at 50% 50%, #ffffff 0%, #eef4fc 100%)`;
-            word.style.background = `linear-gradient(100deg, ${accent} 0%, ${accent2} 100%)`;
+            bg.style.background = `radial-gradient(70% 60% at 20% 10%, color-mix(in srgb, ${accent} 24%, transparent), transparent 64%), radial-gradient(62% 58% at 82% 90%, color-mix(in srgb, var(--accent-c) 18%, transparent), transparent 64%), linear-gradient(180deg, #e5f0fb 0%, #f1f4f6 65%, #eaf0eb 100%)`;
+            word.style.background = `linear-gradient(96deg, color-mix(in srgb, ${accent} 90%, #1e1b4b) 0%, ${accent} 52%, color-mix(in srgb, ${accent} 65%, #38bdf8) 100%)`;
             word.style.webkitBackgroundClip = 'text';
             word.style.backgroundClip = 'text';
             word.style.color = 'transparent';
-            eyebrow.style.color = accent;
-            sub.style.color = '#4b5563';
+            sub.style.color = '#52525b';
           }
         } else if (darkBeat) {
-          bg.style.background = `radial-gradient(62% 58% at 50% 42%, color-mix(in srgb, ${accent} 22%, #0c101b), #05070c 72%)`;
-          word.style.color = '#f8fafc';
-          eyebrow.style.color = accent;
-          sub.style.color = '#94a3b8';
+          bg.style.background = '#000000';
+          word.style.color = '#f5f5f7';
+          sub.style.color = '#86868b';
         } else {
-          bg.style.background = `radial-gradient(65% 60% at 50% 45%, #ffffff 0%, color-mix(in srgb, ${accent} 10%, #eef2f8) 100%)`;
+          bg.style.background = '#f5f5f7';
           word.style.color = '#1d1d1f';
-          eyebrow.style.color = accent;
           sub.style.color = '#6e6e73';
         }
-        eyebrow.textContent = it.badge || '';
-        eyebrow.style.display = it.badge ? 'block' : 'none';
         word.textContent = it.label || '';
         sub.textContent = it.sub || '';
         sub.style.display = it.sub ? 'block' : 'none';
       }
       const q = spring(local, 0.24);
-      stage.style.transform = `scale(${(1.07 - 0.07 * q).toFixed(4)})`;
-      stage.style.filter = q < 0.96 ? `blur(${((1 - q) * 8).toFixed(1)}px)` : 'none';
+      stage.style.transform = `scale(${(1.05 - 0.05 * q).toFixed(4)})`;
+      stage.style.filter = q < 0.96 ? `blur(${((1 - q) * 6).toFixed(1)}px)` : 'none';
     };
   }
 
-  /* ── 9. Showcase: WWDC25 Sculpted Hardware + Airy Side Label / Dual ───── */
+  /* ── 9. Showcase: WWDC25 Razor-Clean Device + Side Feature Title ──────── */
   function motionShowcase(root, s) {
-    const { palette } = setupMotionSurface(root, s, false);
+    const { palette } = setupMotionSurface(root, s, false, true);
     const items = s.data.items || [];
     const isDual = s.data.layout === 'dual' || items.length >= 2;
     const sideRight = !isDual && s.data.layout === 'right';
     const wrap = el('div', `shw-wrap${isDual ? ' dual' : (sideRight ? ' side-right' : '')}`, root);
 
     const buildSurface = (it, i) => {
-      const color = it.color || palette[i % palette.length];
       const box = el('div', 'shw-surface', wrap);
-      box.style.setProperty('--shw-c', color);
-      const bezel = el('div', 'ak-bezel', box);
-      const frame = el('div', 'ak-bezel-inner', bezel);
+      const frame = el('div', 'ak-frame', box);
       let mediaEl = null;
       const vid = s.videos && s.videos[i];
       const img = s.imgs && s.imgs[i];
@@ -2222,15 +2124,6 @@
       } else if (img) {
         const im = el('img', '', frame);
         im.src = img.src;
-      } else {
-        const mock = el('div', 'shw-mock', frame);
-        const bar = el('div', 'shw-mock-bar', mock);
-        el('span', 'shw-dot', bar); el('span', 'shw-dot', bar); el('span', 'shw-dot', bar);
-        el('span', 'shw-mock-pill', bar, it.badge || 'LIVE');
-        const mc = el('div', 'shw-mock-card', mock);
-        el('div', 'shw-mock-row accent', mc).style.width = '58%';
-        el('div', 'shw-mock-row', mc).style.width = '86%';
-        el('div', 'shw-mock-row', mc).style.width = '72%';
       }
       if (isDual && it.label) el('div', 'shw-surface-cap', box, it.label);
       return { box, mediaEl, vid };
@@ -2241,11 +2134,11 @@
       const bridge = el('div', 'shw-bridge', wrap);
       const bSvg = svgEl('svg', { class: 'shw-bridge-svg', viewBox: '0 0 110 40' }, bridge);
       const bLine = svgEl('line', {
-        x1: 6, y1: 20, x2: 96, y2: 20, stroke: palette[0], 'stroke-width': '3',
+        x1: 6, y1: 20, x2: 96, y2: 20, stroke: palette[0], 'stroke-width': '2.4',
         'stroke-linecap': 'round', 'stroke-dasharray': '90', 'stroke-dashoffset': '90',
       }, bSvg);
       const bTip = svgEl('path', {
-        d: 'M 86 11 L 98 20 L 86 29', fill: 'none', stroke: palette[0], 'stroke-width': '3',
+        d: 'M 86 12 L 98 20 L 86 28', fill: 'none', stroke: palette[0], 'stroke-width': '2.4',
         'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: '0',
       }, bSvg);
       const right = buildSurface(items[1], 1);
@@ -2253,13 +2146,13 @@
         const pending = [];
         const lq = spring(lt - 0.12, 0.52);
         left.box.style.opacity = String(clamp((lt - 0.12) / 0.22, 0, 1));
-        left.box.style.transform = `translateX(${(1 - lq) * -28}px)`;
+        left.box.style.transform = `translateX(${(1 - lq) * -24}px)`;
         const bp = kease(clamp((lt - 0.62) / 0.45, 0, 1));
         bLine.setAttribute('stroke-dashoffset', (90 * (1 - bp)).toFixed(1));
         bTip.setAttribute('opacity', String(clamp((bp - 0.65) / 0.35, 0, 1)));
         const rq = spring(lt - 0.88, 0.52);
         right.box.style.opacity = String(clamp((lt - 0.88) / 0.22, 0, 1));
-        right.box.style.transform = `translateX(${(1 - rq) * 28}px)`;
+        right.box.style.transform = `translateX(${(1 - rq) * 24}px)`;
         if (left.mediaEl && left.vid) pending.push(syncMedia(left.mediaEl, left.vid, lt, layer && layer._runtime));
         if (right.mediaEl && right.vid) pending.push(syncMedia(right.mediaEl, right.vid, lt, layer && layer._runtime));
         return pending.length ? Promise.all(pending) : undefined;
@@ -2268,13 +2161,8 @@
 
     const first = items[0] || { label: s.data.title || 'Feature' };
     const copy = el('div', 'shw-copy', null);
-    if (s.data.subtitle) el('div', 'ak-kicker', copy, s.data.subtitle);
     el('div', 'shw-copy-title', copy, s.data.title || first.label || '');
     if (first.sub) el('div', 'shw-copy-sub', copy, first.sub);
-    if (Array.isArray(first.list) && first.list.length) {
-      const ul = el('div', 'shw-copy-list', copy);
-      first.list.forEach((b) => el('div', 'shw-copy-bullet', ul, b));
-    }
 
     let surf;
     if (sideRight) {
@@ -2288,18 +2176,18 @@
     return (lt, layer) => {
       const sq = spring(lt - 0.1, 0.55);
       surf.box.style.opacity = String(clamp((lt - 0.1) / 0.22, 0, 1));
-      surf.box.style.transform = `scale(${0.93 + 0.07 * sq})`;
-      const cq = spring(lt - 0.32, 0.5);
-      copy.style.opacity = String(clamp((lt - 0.32) / 0.22, 0, 1));
-      copy.style.transform = `translateY(${(1 - cq) * 22}px)`;
+      surf.box.style.transform = `scale(${0.94 + 0.06 * sq})`;
+      const cq = spring(lt - 0.3, 0.5);
+      copy.style.opacity = String(clamp((lt - 0.3) / 0.22, 0, 1));
+      copy.style.transform = `translateY(${(1 - cq) * 16}px)`;
       if (surf.mediaEl && surf.vid) return syncMedia(surf.mediaEl, surf.vid, lt, layer && layer._runtime);
       return undefined;
     };
   }
 
-  /* ── 11. Matrix: Apple Silicon Proportional Scale Tier Comparison ─────── */
+  /* ── 11. Matrix: Pure Apple M3 / M3 Pro / M3 Max Unboxed Scale Lineup ─── */
   function motionMatrix(root, s) {
-    const { isEditorial, palette } = setupMotionSurface(root, s, false);
+    const { isEditorial, palette } = setupMotionSurface(root, s, false, false);
     const stage = el('div', 'ak-stage', root);
     const head = buildMotionHeader(stage, s);
     const row = el('div', 'mtx-row', stage);
@@ -2311,55 +2199,47 @@
       const col = el('div', `mtx-col${it.featured ? ' featured' : ''}`, row);
       col.style.setProperty('--mtx-c', color);
 
-      // Proportional visual hardware/tier scale graphic (M3 → M3 Pro → M3 Max progression)
       const embStage = el('div', 'mtx-emblem-stage', col);
       const frac = items.length <= 1 ? 1 : i / (items.length - 1);
-      const chipW = Math.round(H * (0.095 + frac * 0.072));
-      const chipH = Math.round(H * (0.074 + frac * 0.048));
+      const chipW = Math.round(H * (0.14 + frac * 0.14));
+      const chipH = Math.round(H * (0.14 + frac * 0.18));
       const chip = el('div', 'mtx-chip-vis', embStage);
       chip.style.width = `${chipW}px`;
       chip.style.height = `${chipH}px`;
-      if (!isEditorial) makeSiliconPattern(chip, i + 1, false);
-      el('span', 'mtx-chip-tag', chip, it.label || `T${i + 1}`);
+      if (!isEditorial) makeSiliconPattern(chip, i + 1, false, color);
 
-      const hRow = el('div', 'mtx-head-row', col);
-      el('div', 'mtx-name', hRow, it.label || '');
-      if (it.badge) el('span', 'mtx-badge', hRow, it.badge);
+      el('div', 'mtx-name', col, it.label || '');
       if (it.metric || it.display) el('div', 'mtx-metric', col, it.metric || it.display);
-      if (it.sub) el('div', 'mtx-sub', col, it.sub);
       if (Array.isArray(it.list) && it.list.length) {
         const specs = el('div', 'mtx-specs', col);
         it.list.forEach((sp) => el('div', 'mtx-spec', specs, sp));
       }
-      return { col, featured: Boolean(it.featured) };
+      return { col };
     });
 
     const times = s.itemAt && s.itemAt.length === items.length
       ? s.itemAt
-      : items.map((_, i) => 0.2 + i * 0.18);
+      : items.map((_, i) => 0.2 + i * 0.2);
 
     return (lt) => {
       if (head) {
         const hp = smooth(lt / 0.32);
         head.style.opacity = String(hp);
-        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
+        head.style.transform = `translateY(${(1 - hp) * 12}px)`;
       }
       cols.forEach((c, i) => {
-        const t0 = times[i] ?? (0.2 + i * 0.18);
+        const t0 = times[i] ?? (0.2 + i * 0.2);
         const q = spring(lt - t0, 0.5);
-        const lift = c.featured ? -10 * q : 0;
         c.col.style.opacity = String(clamp((lt - t0) / 0.2, 0, 1));
-        c.col.style.transform = `translateY(${((1 - q) * 32 + lift).toFixed(1)}px)`;
+        c.col.style.transform = `translateY(${((1 - q) * 28).toFixed(1)}px)`;
       });
     };
   }
 
-  /* ── 12. Strip: WWDC25 Frosted Liquid Glass Ribbon + Squircle Slide ───── */
+  /* ── 12. Strip: WWDC25 Oversized Icons Gliding Across Frosted Ribbon ──── */
   function motionStrip(root, s) {
-    const { palette } = setupMotionSurface(root, s, false);
-    const stage = el('div', 'ak-stage', root);
-    const head = buildMotionHeader(stage, s);
-    const wrap = el('div', 'stp-stage', stage);
+    const { palette } = setupMotionSurface(root, s, false, true);
+    const wrap = el('div', 'stp-stage', root);
     const ribbon = el('div', 'stp-ribbon', wrap);
     ribbon.dataset.knTicker = '1';
     const mask = el('div', 'stp-mask', ribbon);
@@ -2368,7 +2248,7 @@
     const items = s.data.items || [];
     const H = film.canvas.height;
     const cardW = Math.round(H * 0.44);
-    const cardGap = Math.round(H * 0.14);
+    const cardGap = Math.round(H * 0.26);
     const pitch = cardW + cardGap;
 
     const cards = items.map((it, i) => {
@@ -2377,8 +2257,7 @@
       card.style.width = `${cardW}px`;
       card.style.marginRight = i < items.length - 1 ? `${cardGap}px` : '0px';
       makeSquircle(card, (s.icons && s.icons[i]) || it.icon || 'sparkles', color);
-      el('div', 'stp-name', card, it.label || '');
-      if (it.sub) el('div', 'stp-sub', card, it.sub);
+      if (it.label) el('div', 'stp-name', card, it.label);
       return { card };
     });
 
@@ -2386,11 +2265,6 @@
     const times = s.itemAt && s.itemAt.length ? s.itemAt : items.map((_, i) => 0.24 + i * stepSpan);
 
     return (lt) => {
-      if (head) {
-        const hp = smooth(lt / 0.32);
-        head.style.opacity = String(hp);
-        head.style.transform = `translateY(${(1 - hp) * 14}px)`;
-      }
       let k = 0;
       times.forEach((t, i) => { if (lt >= t) k = i; });
       k = clamp(k, 0, Math.max(0, cards.length - 1));
@@ -2403,8 +2277,8 @@
       cards.forEach((c, i) => {
         const d = Math.abs(i - pos);
         const focus = clamp(1 - d, 0, 1);
-        c.card.style.opacity = String(0.3 + 0.7 * focus);
-        c.card.style.transform = `scale(${(0.82 + 0.22 * focus).toFixed(3)})`;
+        c.card.style.opacity = String(0.32 + 0.68 * focus);
+        c.card.style.transform = `scale(${(0.84 + 0.2 * focus).toFixed(3)})`;
       });
     };
   }
@@ -2859,7 +2733,7 @@
         const isEditorial = film.theme?.surfaceStyle === 'editorial';
         if (!lightRecap && !isEditorial) root.classList.add('bento-dark');
         if (isEditorial) root.classList.add('bento-editorial');
-        el('div', 'ak-studio-bg', root);
+        el('div', 'ak-ground air', root);
         if (isEditorial) {
           const bar = el('div', 'editorial-accent-bar', root);
           el('span', 'ea-1', bar); el('span', 'ea-2', bar); el('span', 'ea-3', bar);
@@ -2867,14 +2741,12 @@
         const cam = el('div', 'recap-lineup-cam', root);
         const framesWrap = el('div', 'recap-lineup-frames', cam);
         const claimsWrap = el('div', 'recap-lineup-claims', cam);
-        if (s.data.subtitle) el('div', 'recap-lineup-kicker', claimsWrap, s.data.subtitle);
         const list = (s.recap || []).slice(0, 3);
         const cards = list.map((r, i) => {
           const card = el('div', 'recap-lineup-card', framesWrap);
           card.style.zIndex = String(i + 1);
-          const bezel = el('div', 'ak-bezel', card);
-          const inner = el('div', 'ak-bezel-inner', bezel);
-          const img = el('img', '', inner);
+          const frame = el('div', 'ak-frame', card);
+          const img = el('img', '', frame);
           img.src = r.src;
           const claim = el('div', 'recap-lineup-claim', claimsWrap, r.claim);
           return { card, img, claim };
