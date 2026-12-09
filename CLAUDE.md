@@ -7,4 +7,4 @@ commands, and MCP tools.
 Available skills in `./skills/`:
 - `skills/walkthrough-video/SKILL.md` — automated narrated/silent product walkthrough videos
 - `skills/product-shots/SKILL.md` — element-measured framed product screenshots
-- `skills/keynote-film/SKILL.md` — Apple-style keynote announcement films
+- `skills/keynote-film/SKILL.md` — keynote announcement films

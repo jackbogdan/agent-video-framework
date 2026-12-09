@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Portable AI-agent framework for automated product walkthrough videos, framed product shots, and Apple-style keynote announcement films — CLI, MCP server, Agent Skills, and shared rendering engine.",
+  "description": "Portable AI-agent framework for automated product walkthrough videos, framed product shots, and keynote announcement films — CLI, MCP server, Agent Skills, and shared rendering engine.",
   "keywords": [
     "ai-agents",
     "agent-skills",

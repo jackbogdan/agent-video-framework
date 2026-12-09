@@ -1,11 +1,11 @@
 ---
 name: keynote-film
 description: >
-  Produce an Apple-style announcement film for a product update in any project: a script
+  Produce an keynote announcement film for a product update in any project: a script
   answering the viewer's questions, one generated location with drone bookends and a video
   wall, real UI beats recorded from the product, motion graphics, voice and music, rendered
   and validated against a quality rubric. Use when the user asks for a launch or release
-  video, a keynote, or an Apple-style announcement film. Not for a quick narrated walkthrough
+  video, a keynote, or an keynote announcement film. Not for a quick narrated walkthrough
   (use walkthrough-video) or static UI crops (use product-shots).
 compatibility: >
   ffmpeg/ffprobe, Python 3 with opencv-python and numpy, Node 20+ with Playwright,

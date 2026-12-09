@@ -6,7 +6,7 @@ description: >
   content-hashed TTS and recording caches, single-pass hardware-accelerated compositing,
   and checkpoint-gated output. Use when creating feature demos, PR walkthroughs, onboarding
   videos, or release walkthrough clips. For static UI crops use product-shots; for cinematic
-  Apple-style launch films use keynote-film.
+  keynote launch films use keynote-film.
 compatibility: >
   Node 20+, Playwright Chromium, ffmpeg/ffprobe, agent-video-framework CLI (`avf`) or MCP
   server (`avf_record_walkthrough`, `avf_validate_script`, `avf_discover_targets`,

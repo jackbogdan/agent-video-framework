@@ -56,7 +56,7 @@ Retina crop, and validates against quality gates (`minFileBytes`, `minElementWid
 KEYNOTE.md + film.json
    │
    ▼
-validateFilm() ──► schema + Apple announcement grammar linter (announcement-grammar.md)
+validateFilm() ──► schema + announcement grammar linter (announcement-grammar.md)
    │
    ▼
 voice.ts + music.ts ──► continuous per-act ElevenLabs takes with {cue} alignment

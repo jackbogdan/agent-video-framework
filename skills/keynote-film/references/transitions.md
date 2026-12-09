@@ -1,12 +1,12 @@
 # Transitions: storyboard → keyframe images → short video shots
 
-How Apple moves the audience from one place to another, measured frame by frame, and the rules
+How studio launch films move the audience from one place to another, measured frame by frame, and the rules
 that turn that grammar into prompts an image model and a video model can execute. Use it for the
 drone intro and outro and for any change of location.
 
 ## What the footage does
 
-### Presenter handoff: Apple Event, Sept 9 2024, 20:08–20:22 (Golden Gate → Golden Gate Park)
+### Presenter handoff: multi-shot location bridge (Bridge → Park)
 
 Cuts and camera motion were measured frame by frame (cut detection plus a similarity fit between
 consecutive frames; px/frame at 1080p).
@@ -14,11 +14,11 @@ consecutive frames; px/frame at 1080p).
 | # | Time | Length | Picture | Camera (measured) | Ends |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 20:08.0–20:12.5 | talk, then a 1.7 s move from 20:10.8 | Presenter A, landmark (bridge) behind | Locked while she talks; then rises and tilts up with a slight bank (tilt ≈ +3 px/f, roll +3.5°) as she leaves frame | Cut **mid-move**, composed on the landmark: tower on the right third, horizon near the upper third |
-| 2 | 20:12.5–20:15.9 | 3.4 s | Aerial of the city in morning fog, second landmark (Sutro Tower) on the top-third crossing | Push forward (+11% scale over the shot) with a left drift that accelerates into the cut (0 → −3.7 px/f) | Cut **mid-move** |
+| 2 | 20:12.5–20:15.9 | 3.4 s | Aerial of the city in morning fog, second landmark (distant tower) on the top-third crossing | Push forward (+11% scale over the shot) with a left drift that accelerates into the cut (0 → −3.7 px/f) | Cut **mid-move** |
 | 3 | 20:15.9–20:19.3 | 3.5 s | Park establishing: tall trees against the sky, long shadows across the lawn toward camera | Truck/pan right, accelerating (2.6 → 6.8 px/f), slight push | Cut **mid-move**; presenter B is **already in frame**, small, walking in the distance |
 | 4 | 20:19.4–20:22.5 | ≈3 s to settle | Presenter B walking toward camera, horizon on the upper third | Dollies back as he approaches, pans right, **decelerates to a stop** (4.9 → 0.3 px/f) | Settles; lower-third name |
 
-### Event open: same event, 2:09–2:31 (film → Apple Park → stage)
+### Event open: aerial funnel (film → architectural campus → stage)
 
 Tilt up into the sky at the end of the previous film (2:09.5) → sky hold, a match cut hides the change
 of place (2:10–2:16) → tilt down onto the campus from high up (2:16.5–2:18) → slow drone push toward

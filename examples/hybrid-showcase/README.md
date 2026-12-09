@@ -1,9 +1,9 @@
 # Hybrid Product Showcase Example
 
-A **middle tier** between a plain screen walkthrough and a full Apple-style keynote:
+A **middle tier** between a plain screen walkthrough and a full studio keynote:
 
 - **Real recorded clips of your app in use** (`screen` shots with 60fps lock-step smooth scrolling, automatic camera framing, post-navigation wide context beats, and synced cursor)
-- **Apple-keynote conceptual visuals instead of dense screenshot crops**: use `motion` `triptych` (glowing icon tiles with moving focus ring `{id.1..3}` and 20 built-in glyphs), `diagram` (connected step pipelines), `bars` (tiers/comparisons), `category` (ecosystem breadth), `stat`, `words`, on-brand `bento`, `recap`, and `endcard` to explain how rules, charters, modes, and protocols work without making viewers squint at cropped UI text. Reserve `lift` strictly for isolating a single unmistakable UI widget or metric.
+- **Conceptual keynote motion visuals instead of dense screenshot crops**: use `motion` `triptych` (glowing icon tiles with moving focus ring `{id.1..3}` and 20 built-in glyphs), `diagram` (connected step pipelines), `bars` (tiers/comparisons), `category` (ecosystem breadth), `stat`, `words`, on-brand `bento`, `recap`, and `endcard` to explain how rules, charters, modes, and protocols work without making viewers squint at cropped UI text. Reserve `lift` strictly for isolating a single unmistakable UI widget or metric.
 - **Pure brand opening title**: show your product's logo/mark (`icon`) and product name (`text`) on `"backdrop": "brand"` — never add generic secondary eyebrow labels like `"Product Showcase"` or `"Introducing"`.
 - **Zero generated images, zero generated video, zero virtual sets, and zero paid video APIs** — 100% deterministic HTML/CSS + real Playwright recordings!
 

@@ -4,7 +4,7 @@
   upscale-still.py IN.png OUT.png --model RealESRGAN_x2plus.pth [--width 3840] [--mix 0.8]
 
 Image generators deliver ~1664x936; the comp pushes in up to ~1.2x, so plates want 2x-4x the
-frame. The model runs on the Apple GPU (MPS) via spandrel; --mix blends a little Lanczos back
+frame. The model runs on Metal GPU (MPS) via spandrel; --mix blends a little Lanczos back
 in so stone and gravel keep their real grain instead of invented texture. Same environment as
 upscale.py (torch + spandrel).
 """

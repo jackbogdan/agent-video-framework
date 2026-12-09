@@ -14,7 +14,7 @@
         "FAL_KEY": "${SETTING:falKey}",
         "OPENROUTER_API_KEY": "${SETTING:openrouterApiKey}"
       },
-      "description": "Agent Video Framework MCP — discover accessible UI targets, capture framed product shots, record narrated walkthroughs, and render Apple-style hybrid/keynote showcases."
+      "description": "Agent Video Framework MCP — discover accessible UI targets, capture framed product shots, record narrated walkthroughs, and render hybrid and keynote showcases."
     }
   }
 }

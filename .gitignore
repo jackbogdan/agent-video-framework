@@ -5,6 +5,7 @@ dist/
 .env.*
 !.env.example
 *.mp4
+!assets/avf-primer.mp4
 *.webm
 *.mov
 *.mp3

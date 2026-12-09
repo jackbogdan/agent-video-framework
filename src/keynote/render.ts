@@ -485,7 +485,7 @@ export async function renderKeynote(filmPath: string, outputDir: string, opts: K
 
   const tF = Date.now();
   const stageSource = ['stage.html', 'stage.css', 'stage.js'].map(f => fs.readFileSync(path.join(STAGE_DIR, f), 'utf8')).join('\n');
-  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), willBurnSubtitles, v: 4 });
+  const pictureKey = hashObject({ plan, stageShots, theme: film.theme, stageSource, preview: Boolean(opts.preview), willBurnSubtitles, v: 5 });
   const picturePath = path.join(outputDir, `${slug(film.title)}.picture.mp4`);
   const pictureKeyPath = `${picturePath}.key`;
   const reusePicture = opts.still == null && !opts.stills?.length && fs.existsSync(picturePath)
@@ -799,7 +799,8 @@ export function buildSourceFrameDedupe(dir: string, ext: string, frameCount: num
   return canonical;
 }
 
-export function shotSettleTime(shot: Shot): number | null {
+export function shotSettleTime(shot: Shot, itemAt?: number[]): number | null {
+  const cueTail = itemAt && itemAt.length > 0 ? Math.max(...itemAt) + 1.4 : 0;
   switch (shot.type) {
     case 'title': return 2.2;
     case 'stat': return shot.steps?.length ? null : 2.0;
@@ -811,11 +812,11 @@ export function shotSettleTime(shot: Shot): number | null {
     case 'demo':
       return shot.presenter ? null : 0;
     case 'motion': {
-      if (shot.template === 'diagram') return 0.7 + shot.items.length * 0.25 + 1.0;
-      if (shot.template === 'bars') return 0.6 + shot.items.length * 0.16 + 1.2;
+      if (shot.template === 'diagram') return Math.max(0.7 + shot.items.length * 0.52 + 1.0, cueTail);
+      if (shot.template === 'bars') return Math.max(0.6 + shot.items.length * 0.3 + 1.2, cueTail);
       if (shot.template === 'bento') {
         if (shot.items.some(it => it.kind === 'marquee' || it.kind === 'search' || it.video)) return null;
-        return 0.4 + shot.items.length * 0.14 + 1.6;
+        return Math.max(0.4 + shot.items.length * 0.14 + 1.6, cueTail);
       }
       return null;
     }
@@ -842,7 +843,7 @@ export function frameStaticKey(
     }
     const ps = plan.shots[layer.index];
     if (!ps) return null;
-    const settleAt = shotSettleTime(ps.shot);
+    const settleAt = shotSettleTime(ps.shot, ps.itemAt);
     if (settleAt == null || layer.lt < settleAt) return null;
 
     let key = String(layer.index);
@@ -933,7 +934,11 @@ async function launch(): Promise<Browser> {
   try {
     return await chromium.launch({ channel: 'chromium', headless: true });
   } catch {
-    return chromium.launch({ headless: true });
+    try {
+      return await chromium.launch({ headless: true });
+    } catch {
+      return chromium.launch({ channel: 'chrome', headless: true });
+    }
   }
 }
 

@@ -1,5 +1,11 @@
 # Agent Video Framework
 
+[![Watch the Agent Video Framework Primer (46s narrated MP4)](assets/avf-primer-preview.gif)](assets/avf-primer.mp4)
+
+> **▶ [Watch the full narrated HD primer (`assets/avf-primer.mp4`)](assets/avf-primer.mp4)** · [Synced captions (`assets/avf-primer.srt`)](assets/avf-primer.srt) · [Source script (`examples/repo-primer/film.json`)](examples/repo-primer/film.json)
+>
+> *Generated end-to-end by `agent-video-framework` itself with local offline Kokoro-82M narration (`af_heart`, `fp32`) — zero API keys, < 2 MB mastered MP4.*
+
 A portable, tool-agnostic framework that gives any AI coding agent (Claude Code, Cursor,
 Antigravity, Codex, OpenCode, Windsurf, Cline, or custom MCP clients) a complete production
 pipeline for:
@@ -12,10 +18,10 @@ pipeline for:
    proportional padding, deterministic staging, and automated quality gates (never raw
    full-viewport dumps).
 3. **Hybrid Product Showcases** (`examples/hybrid-showcase/`) — real recorded clips of your
-   app (`screen` with auto-camera + cursor, `lift` callouts) woven with polished Apple-style
+   app (`screen` with auto-camera + cursor, `lift` callouts) woven with polished keynote-style
    interstitials (`title`, `words`, `stat`, `motion` bento, `recap`, `endcard`) — **zero image
    generation, zero video generation, zero virtual sets**. Run it locally with `npm run example:hybrid`.
-4. **Apple-Style Keynote Announcement Films** (`skills/keynote-film`) — script-first launch
+4. **Keynote Announcement Films** (`skills/keynote-film`) — script-first launch
    films with a generated architectural set, drone bookends, LED video wall, real product UI
    beats, kinetic typography, continuous voice takes with `{cue}` alignment, ducked `-16 LUFS`
    music mastering, and a 23-point automated + contact-sheet quality rubric.

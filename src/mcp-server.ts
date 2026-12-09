@@ -255,7 +255,7 @@ export function createMcpServer(): McpServer {
 
   server.tool(
     'avf_lint_keynote',
-    'Validate a keynote announcement film JSON against the schema and Apple-style announcement grammar rules.',
+    'Validate a keynote announcement film JSON against the schema and announcement grammar rules.',
     {
       filmPath: z.string().optional().describe('Path to keynote film JSON'),
       film: z.record(z.unknown()).optional().describe('Inline keynote film JSON object'),
@@ -273,7 +273,7 @@ export function createMcpServer(): McpServer {
 
   server.tool(
     'avf_render_keynote',
-    'Render an Apple-style keynote announcement film (or diagnostic stills / fast half-res preview) using the deterministic stage engine.',
+    'Render a keynote announcement film (or diagnostic stills / fast half-res preview) using the deterministic stage engine.',
     {
       filmPath: z.string().describe('Path to keynote film JSON file'),
       outputDir: z.string().describe('Output directory for MP4, contact sheet, VTT captions, plan, and report'),

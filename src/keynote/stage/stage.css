@@ -425,7 +425,7 @@ html.subtitle-safe .recap-item .claim { bottom: 16%; }
 .release-phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .release-availability { font-size: calc(var(--h) * 0.028); font-weight: 550; color: #6e6e73; letter-spacing: -0.01em; }
 
-/* Feature marker (Apple wall / full-frame): one icon, its name under it. Static. */
+/* Feature marker (studio wall / full-frame): one icon, its name under it. Static. */
 .feature-plate {
   position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover;
   filter: blur(48px) saturate(1.05) brightness(1.06);
@@ -453,7 +453,7 @@ html.subtitle-safe .recap-item .claim { bottom: 16%; }
 .motion-pill { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .motion-pill-label { font-family: var(--display); font-weight: 500; font-size: 40px; line-height: 1.2; color: #fff; letter-spacing: -0.01em; white-space: nowrap; }
 
-/* Flat Apple & brand backgrounds */
+/* Flat studio & brand backgrounds */
 .flat { position: absolute; inset: 0; }
 .flat-dark { background: #000; --ink: #f5f5f7; --ink-soft: #86868b; }
 .flat-light { background: #f5f5f7; }
@@ -786,7 +786,7 @@ html.subtitle-safe .tri-icon-head { top: calc(var(--h) * 0.085); }
   opacity: 0;
 }
 
-/* Apple bento: light or dark brand field, mixed sizes, one animated visual and colour per tile */
+/* Studio bento: light or dark brand field, mixed sizes, one animated visual and colour per tile */
 .flat-bento { background: #f5f5f7; }
 .flat-bento-dark {
   background:
@@ -1180,11 +1180,11 @@ html.subtitle-safe .bento-grid {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   APPLE KEYNOTE EXTENDED FORMATS — PURE MINIMALISM, 3-BRAND THEMABLE
+   KEYNOTE EXTENDED FORMATS — PURE MINIMALISM, 3-BRAND THEMABLE
    Zero SaaS card clutter: pure typography, open canvas, razor-thin hardware.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Pure, restrained brand ground — subtle lightfall only where Apple uses it */
+/* Pure, restrained brand ground — subtle studio lightfall */
 .ak-ground {
   position: absolute;
   inset: 0;
@@ -1249,7 +1249,7 @@ html.subtitle-safe .ak-stage {
 }
 .bento-dark .ak-title { color: #f5f5f7; }
 
-/* Sculpted Apple squircle icon (no chrome bloat, pure Liquid Glass depth) */
+/* Sculpted squircle icon (minimal specular glass depth) */
 .ak-squircle {
   position: relative;
   border-radius: 25%;
@@ -1296,7 +1296,7 @@ html.subtitle-safe .ak-stage {
   -webkit-mask-position: center; mask-position: center;
 }
 
-/* Razor-thin Apple device frame (NO thick metallic picture frame) */
+/* Razor-thin device frame */
 .ak-frame {
   position: relative;
   border-radius: calc(var(--h) * 0.024);
@@ -1325,7 +1325,7 @@ html.subtitle-safe .ak-stage {
   display: block;
 }
 
-/* ── 1. Compare (Pure Unboxed Apple Before / After Split) ───────────────── */
+/* ── 1. Compare (Pure Unboxed Before / After Split) ────────────────────── */
 .cmp-stage {
   position: absolute;
   inset: 0;
@@ -1406,15 +1406,15 @@ html.subtitle-safe .cmp-stage { padding-bottom: calc(var(--h) * 0.17); }
 }
 .cmp-mark svg { width: 100%; height: 100%; display: block; }
 
-/* ── 2. Blueprint (Pure Apple M4 Silicon Die + Hairline Callout) ────────── */
+/* ── 2. Blueprint (Themable Modular System Breakdown + Hairline Callout) ─ */
 .bp-stage {
   position: absolute;
-  inset: calc(var(--h) * 0.09) calc(var(--w) * 0.065);
+  inset: calc(var(--h) * 0.085) calc(var(--w) * 0.06);
   z-index: 2;
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
+  grid-template-columns: 1.32fr 0.68fr;
   align-items: center;
-  gap: calc(var(--w) * 0.05);
+  gap: calc(var(--w) * 0.055);
 }
 html.subtitle-safe .bp-stage { bottom: calc(var(--h) * 0.16); }
 .bp-die-wrap {
@@ -1424,59 +1424,127 @@ html.subtitle-safe .bp-stage { bottom: calc(var(--h) * 0.16); }
   justify-content: center;
   height: 100%;
 }
-.bp-die {
+.bp-frame {
   position: relative;
-  width: min(100%, calc(var(--h) * 0.72));
-  aspect-ratio: 1 / 1;
-  padding: calc(var(--h) * 0.012);
-  border-radius: calc(var(--h) * 0.006);
-  background: #000000;
-  border: 3px solid transparent;
-  background-image:
-    linear-gradient(#000000, #000000),
-    conic-gradient(from 135deg, var(--accent-a), var(--accent-b), var(--accent-c), var(--accent-d), var(--accent-a));
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  display: grid;
-  gap: calc(var(--h) * 0.006);
+  width: min(100%, calc(var(--h) * 0.92));
+  height: calc(var(--h) * 0.74);
+  display: flex;
+  flex-direction: column;
+  border-radius: calc(var(--brand-radius, 14px) + 4px);
+  background: var(--brand-surface, #11141e);
+  border: 1.5px solid var(--brand-border, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 calc(var(--h) * 0.025) calc(var(--h) * 0.07) rgba(0, 0, 0, 0.42);
+  overflow: hidden;
 }
-.bp-light .bp-die {
-  background-image:
-    linear-gradient(#ffffff, #ffffff),
-    conic-gradient(from 135deg, var(--accent-a), var(--accent-b), var(--accent-c), var(--accent-d), var(--accent-a));
+.bp-light .bp-frame {
+  background: var(--brand-surface, #ffffff);
+  border-color: var(--brand-border, rgba(29, 29, 31, 0.12));
+  box-shadow: 0 calc(var(--h) * 0.022) calc(var(--h) * 0.065) rgba(15, 23, 42, 0.08);
 }
-.bento-editorial .bp-die {
+.bento-editorial .bp-frame {
   border-radius: var(--brand-radius, 0px);
-  background-image: none;
-  background: var(--brand-surface);
-  border: 2px solid var(--brand-ink);
+  background: var(--brand-surface, #ffffff);
+  border: 2px solid var(--brand-ink, #171614);
+  box-shadow: 10px 10px 0 rgba(23, 22, 20, 0.1);
 }
-.bp-die-mark {
-  position: absolute;
-  top: calc(var(--h) * 0.022);
-  left: calc(var(--h) * 0.026);
-  z-index: 3;
+.bp-frame-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--w) * 0.015);
+  padding: calc(var(--h) * 0.018) calc(var(--h) * 0.026);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+.bp-light .bp-frame-head {
+  border-bottom-color: rgba(29, 29, 31, 0.1);
+  background: var(--brand-surface-alt, #f5f5f7);
+}
+.bento-editorial .bp-frame-head {
+  border-bottom: 1.5px solid var(--brand-ink, #171614);
+  background: var(--brand-surface-alt, #eae4d7);
+}
+.bp-frame-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--h) * 0.013);
+  min-width: 0;
+}
+.bp-frame-dot {
+  width: calc(var(--h) * 0.011);
+  height: calc(var(--h) * 0.011);
+  border-radius: 999px;
+  background: var(--accent-a);
+  flex: 0 0 auto;
+}
+.bento-editorial .bp-frame-dot {
+  border-radius: 0;
+}
+.bp-frame-title {
   font-family: var(--display);
   font-weight: 700;
-  font-size: calc(var(--h) * 0.044);
-  letter-spacing: -0.03em;
-  color: var(--accent-a);
-  pointer-events: none;
+  font-size: calc(var(--h) * 0.028);
+  letter-spacing: -0.025em;
+  color: #f5f5f7;
+  line-height: 1.1;
 }
-.bento-editorial .bp-die-mark { color: var(--brand-ink); }
+.bp-light .bp-frame-title,
+.bento-editorial .bp-frame-title { color: var(--brand-ink, #171614); }
+.bp-frame-meta {
+  font-family: var(--mono);
+  font-size: calc(var(--h) * 0.015);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 247, 0.56);
+  font-variant-numeric: tabular-nums;
+}
+.bp-light .bp-frame-meta,
+.bento-editorial .bp-frame-meta { color: var(--brand-ink-soft, #585550); }
+.bp-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: calc(var(--h) * 0.02);
+  display: grid;
+  gap: calc(var(--h) * 0.014);
+}
 .bp-block {
   position: relative;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(8, 12, 22, 0.9);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--h) * 0.02) calc(var(--h) * 0.02) calc(var(--h) * 0.017);
+  border-radius: var(--brand-radius, 10px);
+  border: 1.5px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.04);
+  transition: opacity 0.2s ease;
 }
 .bp-light .bp-block {
-  border-color: rgba(29, 29, 31, 0.12);
-  background: #f4f5f8;
+  border-color: rgba(29, 29, 31, 0.1);
+  background: var(--brand-surface-alt, #f4f5f8);
 }
 .bento-editorial .bp-block {
-  border-color: var(--brand-border);
-  background: var(--brand-surface-alt);
+  border-radius: var(--brand-radius, 0px);
+  border: 1.5px solid var(--brand-border, #d4cec1);
+  background: var(--brand-surface-alt, #eae4d7);
+}
+.bp-block-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--bp-c, var(--accent-a));
+  opacity: 0.55;
+  z-index: 2;
+}
+.bp-block.active .bp-block-bar {
+  height: 5px;
+  opacity: 1;
 }
 .bp-micro-svg {
   position: absolute;
@@ -1484,16 +1552,133 @@ html.subtitle-safe .bp-stage { bottom: calc(var(--h) * 0.16); }
   width: 100%;
   height: 100%;
   pointer-events: none;
+  z-index: 0;
 }
-.bp-block.active {
-  background: #ffffff;
-  border-color: #ffffff;
-  box-shadow: 0 0 calc(var(--h) * 0.04) rgba(255, 255, 255, 0.45);
+.bp-block-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--h) * 0.01);
 }
-.bp-light .bp-block.active,
-.bento-editorial .bp-block.active {
+.bp-block-icon {
+  width: calc(var(--h) * 0.038);
+  height: calc(var(--h) * 0.038);
+  border-radius: calc(var(--brand-radius, 8px) * 0.65);
+  background: color-mix(in srgb, var(--bp-c, var(--accent-a)) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bp-c, var(--accent-a)) 40%, transparent);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+.bento-editorial .bp-block-icon {
+  border-radius: 0;
+  background: var(--brand-surface, #ffffff);
+  border: 1.5px solid var(--brand-ink, #171614);
+}
+.bp-block-glyph {
+  width: 58%;
+  height: 58%;
+  background: var(--bp-c, var(--accent-a));
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.bp-block.active .bp-block-icon {
   background: var(--bp-c, var(--accent-a));
   border-color: var(--bp-c, var(--accent-a));
+}
+.bento-editorial .bp-block.active .bp-block-icon {
+  border-color: var(--brand-ink, #171614);
+}
+.bp-block.active .bp-block-glyph {
+  background: #ffffff;
+}
+.bp-block-index {
+  font-family: var(--mono);
+  font-size: calc(var(--h) * 0.0135);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 247, 0.48);
+}
+.bp-light .bp-block-index,
+.bento-editorial .bp-block-index { color: var(--brand-ink-soft, #585550); }
+.bp-block.active .bp-block-index { color: var(--bp-c, var(--accent-a)); }
+.bento-editorial .bp-block.active .bp-block-index { color: var(--brand-ink, #171614); }
+.bp-block-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--h) * 0.004);
+  margin-top: auto;
+  padding-top: calc(var(--h) * 0.01);
+}
+.bp-block-label {
+  font-family: var(--display);
+  font-weight: 650;
+  font-size: calc(var(--h) * 0.022);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: rgba(245, 245, 247, 0.88);
+  overflow-wrap: break-word;
+}
+.bp-light .bp-block-label,
+.bento-editorial .bp-block-label { color: var(--brand-ink, #171614); }
+.bp-block.active .bp-block-label { color: #ffffff; }
+.bp-light .bp-block.active .bp-block-label,
+.bento-editorial .bp-block.active .bp-block-label { color: var(--brand-ink, #171614); }
+.bp-block-sub {
+  font-family: var(--mono);
+  font-size: calc(var(--h) * 0.0125);
+  line-height: 1.25;
+  color: rgba(245, 245, 247, 0.56);
+}
+.bp-light .bp-block-sub,
+.bento-editorial .bp-block-sub { color: var(--brand-ink-soft, #585550); }
+.bp-block-lines {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: calc(var(--h) * 0.006);
+  margin-top: calc(var(--h) * 0.011);
+}
+.bp-line-a {
+  height: 3px;
+  width: 42%;
+  border-radius: 2px;
+  background: var(--bp-c, var(--accent-a));
+  opacity: 0.4;
+}
+.bp-line-b {
+  height: 3px;
+  width: 18%;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.14;
+}
+.bento-editorial .bp-line-a,
+.bento-editorial .bp-line-b { border-radius: 0; }
+.bp-block.active .bp-line-a { width: 64%; opacity: 1; }
+.bp-block.active .bp-line-b { opacity: 0.35; }
+.bp-block.active {
+  background: color-mix(in srgb, var(--bp-c, var(--accent-a)) 16%, var(--brand-surface, #141926));
+  border-color: var(--bp-c, var(--accent-a));
+  box-shadow: 0 0 calc(var(--h) * 0.028) color-mix(in srgb, var(--bp-c, var(--accent-a)) 28%, transparent);
+}
+.bp-light .bp-block.active {
+  background: #ffffff;
+  border: 2px solid var(--bp-c, var(--accent-a));
+  box-shadow: 0 calc(var(--h) * 0.012) calc(var(--h) * 0.03) color-mix(in srgb, var(--bp-c, var(--accent-a)) 22%, transparent);
+}
+.bento-editorial .bp-block.active {
+  background: color-mix(in srgb, var(--bp-c, var(--accent-a)) 11%, var(--brand-surface, #ffffff));
+  border: 2px solid var(--brand-ink, #171614);
   box-shadow: none;
 }
 .bp-leader-svg {
@@ -1511,35 +1696,53 @@ html.subtitle-safe .bp-stage { bottom: calc(var(--h) * 0.16); }
   flex-direction: column;
   justify-content: center;
   gap: calc(var(--h) * 0.01);
-  padding-left: calc(var(--w) * 0.015);
+  padding-left: calc(var(--w) * 0.014);
+}
+.bp-detail-kicker {
+  display: inline-flex;
+  align-self: flex-start;
+  font-family: var(--mono);
+  font-size: calc(var(--h) * 0.0145);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bp-c, var(--accent-a));
+  margin-bottom: calc(var(--h) * 0.002);
+}
+.bento-editorial .bp-detail-kicker {
+  padding: calc(var(--h) * 0.004) calc(var(--h) * 0.01);
+  background: var(--brand-surface, #ffffff);
+  border: 1.5px solid var(--brand-ink, #171614);
+  color: var(--brand-ink, #171614);
+  box-shadow: 3px 3px 0 var(--bp-c, var(--accent-a));
 }
 .bp-detail-title {
   font-family: var(--display);
-  font-weight: 600;
-  font-size: calc(var(--h) * 0.036);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-weight: 650;
+  font-size: calc(var(--h) * 0.04);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   color: #f5f5f7;
 }
 .bp-light .bp-detail-title,
-.bento-editorial .bp-detail-title { color: var(--brand-ink); }
+.bento-editorial .bp-detail-title { color: var(--brand-ink, #171614); }
 .bp-detail-specs {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--h) * 0.006);
-  margin-top: calc(var(--h) * 0.004);
+  gap: calc(var(--h) * 0.008);
+  margin-top: calc(var(--h) * 0.006);
 }
 .bp-spec-line {
   font-family: var(--font);
-  font-size: calc(var(--h) * 0.0215);
+  font-size: calc(var(--h) * 0.022);
   font-weight: 450;
-  line-height: 1.32;
-  color: rgba(245, 245, 247, 0.68);
+  line-height: 1.34;
+  color: rgba(245, 245, 247, 0.72);
 }
 .bp-light .bp-spec-line,
-.bento-editorial .bp-spec-line { color: var(--brand-ink-soft); }
+.bento-editorial .bp-spec-line { color: var(--brand-ink-soft, #585550); }
 
-/* ── 3. Routing (WWDC24 Constellation Mesh + Halo + Unboxed Minimal Nodes) ─ */
+/* ── 3. Routing (Constellation Mesh + Halo + Unboxed Minimal Nodes) ───── */
 .rt-mesh-svg {
   position: absolute;
   inset: 0;
@@ -1666,7 +1869,7 @@ html.subtitle-safe .bp-stage { bottom: calc(var(--h) * 0.16); }
 }
 .bento-dark .rt-branch-sub { color: #86868b; }
 
-/* ── 4. Curve (Pure Apple WWDC22 Performance vs. Power — Zero Area Fill) ── */
+/* ── 4. Curve (2-Axis Performance vs. Power — Zero Area Fill) ──────────── */
 .crv-box {
   position: relative;
   flex: 1 1 auto;
@@ -1824,7 +2027,7 @@ html.subtitle-safe .bp-stage { bottom: calc(var(--h) * 0.16); }
 }
 .bento-dark .lay-item-sub { color: #86868b; }
 
-/* ── 6. Reflow (WWDC25 Oversized Lush Icon Grid Narrowing) ──────────────── */
+/* ── 6. Reflow (Oversized Icon Grid Radial Narrowing) ─────────────────── */
 .rfl-field {
   position: relative;
   flex: 1 1 auto;
@@ -1852,7 +2055,7 @@ html.subtitle-safe .bp-stage { bottom: calc(var(--h) * 0.16); }
 }
 .bento-dark .rfl-label { color: #f5f5f7; }
 
-/* ── 7. Agenda (Pure WWDC24 Chapter Index Stack) ────────────────────────── */
+/* ── 7. Agenda (Chapter Index Stack) ──────────────────────────────────── */
 .ag-wrap {
   position: absolute;
   inset: 0;
@@ -1891,7 +2094,7 @@ html.subtitle-safe .ag-wrap { padding-bottom: calc(var(--h) * 0.16); }
 }
 .ag-accent { color: var(--ag-c, var(--accent-a)); }
 
-/* ── 8. RSVP (WWDC25 Center-Locked Pure Feature/Verb Punch) ─────────────── */
+/* ── 8. RSVP (Center-Locked Kinetic Feature / Verb Punch) ─────────────── */
 .rsvp-bg { position: absolute; inset: 0; }
 .rsvp-stage {
   position: absolute;
@@ -1921,7 +2124,7 @@ html.subtitle-safe .rsvp-stage { padding-bottom: calc(var(--h) * 0.12); }
   margin-top: calc(var(--h) * 0.014);
 }
 
-/* ── 9. Showcase (WWDC25 Razor-Clean Device + Side Title Only) ──────────── */
+/* ── 9. Showcase (Razor-Clean Device + Side Title) ────────────────────── */
 .shw-wrap {
   position: absolute;
   inset: calc(var(--h) * 0.09) calc(var(--w) * 0.07);
@@ -1976,7 +2179,7 @@ html.subtitle-safe .shw-wrap { bottom: calc(var(--h) * 0.17); }
 }
 .bento-dark .shw-surface-cap { color: #f5f5f7; }
 
-/* ── 10. Recap Lineup (WWDC25 3-Up Fanned Screens + Tight 3-Line Stack) ─── */
+/* ── 10. Recap Lineup (3-Up Fanned Screens + Stacked Claim List) ──────── */
 .recap-lineup-cam {
   position: absolute;
   inset: 0;
@@ -2020,7 +2223,7 @@ html.subtitle-safe .recap-lineup-cam { padding-bottom: calc(var(--h) * 0.17); }
 }
 .recap-light .recap-lineup-claim { color: var(--brand-ink, #1d1d1f); }
 
-/* ── 11. Matrix (Pure Apple M3 / M3 Pro / M3 Max Unboxed Scale Lineup) ──── */
+/* ── 11. Matrix (Proportional Unboxed Tier Lineup) ────────────────────── */
 .mtx-row {
   flex: 1 1 auto;
   min-height: 0;
@@ -2110,7 +2313,7 @@ html.subtitle-safe .recap-lineup-cam { padding-bottom: calc(var(--h) * 0.17); }
 }
 .bento-dark .mtx-spec { color: #a1a1a6; }
 
-/* ── 12. Strip (WWDC25 Oversized Icons Gliding Across Airy Frosted Stage) ─ */
+/* ── 12. Strip (Oversized Icons Gliding Across Frosted Stage) ─────────── */
 .stp-stage {
   position: absolute;
   inset: 0;
