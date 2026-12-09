@@ -1,6 +1,6 @@
 {
   "format": "keynote",
-  "title": "Editorial Warm Paper \u2014 Keynote Formats",
+  "title": "Studio Light \u2014 Keynote Formats Showcase",
   "canvas": {
     "width": 1280,
     "height": 720,
@@ -8,24 +8,17 @@
   },
   "theme": {
     "mode": "light",
-    "surfaceStyle": "editorial",
-    "background": "#F5F1E8",
-    "surface": "#FFFFFF",
-    "surfaceAlt": "#EAE4D7",
-    "ink": "#171614",
-    "inkSoft": "#585550",
-    "border": "#D4CEC1",
-    "radius": 0,
-    "accentA": "#F05336",
-    "accentB": "#2C4DE0",
-    "accentC": "#2E8064",
-    "accentD": "#D97706"
+    "surfaceStyle": "studio",
+    "accentA": "#0071e3",
+    "accentB": "#8b5cf6",
+    "accentC": "#10b981",
+    "accentD": "#f59e0b"
   },
   "acts": [
     {
       "id": "01-compare",
       "kind": "open",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -37,18 +30,18 @@
               "label": "Traditional Cloud",
               "tone": "warn",
               "list": [
-                "Store your data",
-                "Misuse your data",
-                "Unverifiable claims"
+                "Stores prompts on disk",
+                "Shared multi-tenant logs",
+                "Unverifiable retention"
               ]
             },
             {
-              "label": "Private Cloud Compute",
+              "label": "Stateless Enclave",
               "tone": "ok",
               "list": [
-                "Your data is never stored",
-                "Used only for your requests",
-                "Verifiable privacy promise"
+                "Zero data stored",
+                "Used only for your request",
+                "Cryptographically verifiable"
               ]
             }
           ]
@@ -57,14 +50,15 @@
     },
     {
       "id": "02-blueprint",
-      "backdrop": "brand",
+      "backdrop": "night",
       "shots": [
         {
           "type": "motion",
           "id": "blueprint",
           "template": "blueprint",
+          "tone": "dark",
           "duration": 5.2,
-          "title": "M4",
+          "title": "Core v4",
           "areas": [
             "cpu cpu gpu",
             "cpu cpu disp",
@@ -73,49 +67,49 @@
           "items": [
             {
               "area": "cpu",
-              "label": "10-core CPU",
-              "color": "#F05336",
+              "label": "Compute Cluster",
+              "color": "#38bdf8",
               "list": [
-                "4 performance cores",
-                "6 efficiency cores",
-                "Next-gen ML accelerators"
+                "High-throughput task scheduling",
+                "Low-latency execution lanes",
+                "Hardware matrix acceleration"
               ]
             },
             {
               "area": "gpu",
-              "label": "10-core GPU",
-              "color": "#2C4DE0",
+              "label": "Render Pipeline",
+              "color": "#a855f7",
               "list": [
-                "Dynamic Caching",
-                "Hardware ray tracing",
-                "Mesh shading"
+                "Dynamic frame caching",
+                "Hardware-accelerated shaders",
+                "Zero-copy compositing"
               ]
             },
             {
               "area": "disp",
-              "label": "Display engine",
-              "color": "#2E8064",
+              "label": "Display Engine",
+              "color": "#10b981",
               "list": [
-                "Tandem OLED support",
-                "Brightness and color compensation",
-                "10Hz\u2013120Hz ProMotion support"
+                "Dual-layer HDR calibration",
+                "Sub-millisecond frame pacing",
+                "Adaptive refresh control"
               ]
             },
             {
               "area": "mem",
-              "label": "Unified memory",
-              "color": "#D97706",
+              "label": "Unified Memory",
+              "color": "#f59e0b",
               "list": [
-                "120 GB/s bandwidth",
-                "Zero-copy shared pool"
+                "120 GB/s shared fabric",
+                "Zero-copy subsystem pool"
               ]
             },
             {
               "area": "neural",
-              "label": "Neural Engine",
-              "color": "#171614",
+              "label": "Inference Engine",
+              "color": "#f43f5e",
               "list": [
-                "16-core architecture",
+                "16-lane parallel tensor core",
                 "38 trillion ops per second"
               ]
             }
@@ -125,7 +119,7 @@
     },
     {
       "id": "03-routing",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -133,31 +127,31 @@
           "template": "routing",
           "duration": 4.4,
           "input": {
-            "label": "Your Request",
+            "label": "User Request",
             "icon": "terminal"
           },
           "gate": {
-            "label": "Private Cloud Compute",
+            "label": "Policy Gateway",
             "icon": "shield"
           },
           "items": [
             {
               "icon": "cpu",
-              "label": "On-Device",
-              "sub": "Processed locally",
-              "color": "#2E8064"
+              "label": "Local Runtime",
+              "sub": "Processed on-device",
+              "color": "#10b981"
             },
             {
               "icon": "lock",
-              "label": "Stateless Cloud",
+              "label": "Stateless Enclave",
               "sub": "End-to-end encrypted",
-              "color": "#F05336"
+              "color": "#0071e3"
             },
             {
               "icon": "file-check",
-              "label": "Verifiable",
-              "sub": "Publicly inspectable",
-              "color": "#2C4DE0"
+              "label": "Public Audit",
+              "sub": "Independently inspectable",
+              "color": "#8b5cf6"
             }
           ]
         }
@@ -165,25 +159,25 @@
     },
     {
       "id": "04-curve",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
           "id": "curve",
           "template": "curve",
           "duration": 4.2,
-          "title": "CPU performance vs. power",
+          "title": "Throughput vs. power",
           "xAxis": "Power consumption (watts)",
-          "yAxis": "Relative performance",
+          "yAxis": "Relative throughput",
           "callout": {
             "value": "1.9x",
             "x": 0.44
           },
           "items": [
             {
-              "label": "M2",
+              "label": "Core v4",
               "featured": true,
-              "color": "#F05336",
+              "color": "#f97316",
               "color2": "#8b5cf6",
               "points": [
                 [
@@ -209,7 +203,7 @@
               ]
             },
             {
-              "label": "10-core PC laptop chip",
+              "label": "Standard baseline",
               "points": [
                 [
                   0.18,
@@ -239,7 +233,7 @@
     },
     {
       "id": "05-layers",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -249,23 +243,23 @@
           "items": [
             {
               "icon": "sparkles",
-              "label": "Liquid Glass",
-              "color": "#F05336"
+              "label": "Surface UI",
+              "color": "#0071e3"
             },
             {
               "icon": "layers",
               "label": "Spatial Depth",
-              "color": "#2C4DE0"
+              "color": "#8b5cf6"
             },
             {
               "icon": "shield",
-              "label": "Privacy Sandbox",
-              "color": "#2E8064"
+              "label": "Policy Sandbox",
+              "color": "#10b981"
             },
             {
               "icon": "cpu",
-              "label": "Apple Silicon",
-              "color": "#D97706"
+              "label": "Compute Core",
+              "color": "#f59e0b"
             }
           ]
         }
@@ -273,7 +267,7 @@
     },
     {
       "id": "06-reflow",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -283,12 +277,12 @@
           "items": [
             {
               "icon": "browser",
-              "label": "Safari",
+              "label": "Browser",
               "color": "#0ea5e9"
             },
             {
               "icon": "sparkles",
-              "label": "Photos",
+              "label": "Gallery",
               "color": "#ec4899"
             },
             {
@@ -303,25 +297,25 @@
             },
             {
               "icon": "users",
-              "label": "Phone",
-              "color": "#2E8064",
+              "label": "Calls",
+              "color": "#10b981",
               "keep": true
             },
             {
               "icon": "bot",
               "label": "Messages",
-              "color": "#F05336",
+              "color": "#0071e3",
               "keep": true
             },
             {
               "icon": "play",
-              "label": "Music",
+              "label": "Audio",
               "color": "#ef4444"
             },
             {
               "icon": "shield",
-              "label": "Wallet",
-              "color": "#2C4DE0",
+              "label": "Vault",
+              "color": "#8b5cf6",
               "keep": true
             },
             {
@@ -331,17 +325,17 @@
             },
             {
               "icon": "code",
-              "label": "Xcode",
+              "label": "Editor",
               "color": "#3b82f6"
             },
             {
               "icon": "gauge",
-              "label": "Fitness",
+              "label": "Metrics",
               "color": "#84cc16"
             },
             {
               "icon": "rocket",
-              "label": "Games",
+              "label": "Deploy",
               "color": "#f97316"
             }
           ]
@@ -350,7 +344,7 @@
     },
     {
       "id": "07-agenda",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -359,33 +353,33 @@
           "duration": 4.6,
           "items": [
             {
-              "label": "vision",
-              "display": "OS",
+              "label": "Spatial ",
+              "display": "UI",
               "color": "#3b82f6"
             },
             {
-              "label": "i",
-              "display": "OS",
+              "label": "Mobile ",
+              "display": "Core",
               "color": "#ec4899"
             },
             {
               "label": "Audio & ",
-              "display": "Home",
+              "display": "Voice",
               "color": "#f97316"
             },
             {
-              "label": "watch",
-              "display": "OS",
+              "label": "Edge ",
+              "display": "Runtime",
               "color": "#10b981"
             },
             {
-              "label": "iPad",
-              "display": "OS",
+              "label": "Tablet ",
+              "display": "Canvas",
               "color": "#8b5cf6"
             },
             {
-              "label": "mac",
-              "display": "OS",
+              "label": "Desktop ",
+              "display": "Studio",
               "color": "#0ea5e9"
             }
           ]
@@ -394,7 +388,7 @@
     },
     {
       "id": "08-rsvp",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -418,9 +412,9 @@
               "color": "#10b981"
             },
             {
-              "label": "Call Screening",
+              "label": "Live Triage",
               "tone": "accent",
-              "color": "#F05336"
+              "color": "#2563eb"
             }
           ]
         }
@@ -428,7 +422,7 @@
     },
     {
       "id": "09-showcase",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -448,7 +442,7 @@
     },
     {
       "id": "10-lineup",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "recap",
@@ -474,7 +468,7 @@
     },
     {
       "id": "11-matrix",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -483,34 +477,34 @@
           "duration": 4.4,
           "items": [
             {
-              "label": "M3",
-              "metric": "8-core CPU",
-              "color": "#585550",
+              "label": "Core",
+              "metric": "8-core engine",
+              "color": "#64748b",
               "list": [
-                "10-core GPU",
+                "10 render lanes",
                 "Up to 24GB memory",
-                "25 billion transistors"
+                "25B transistors"
               ]
             },
             {
-              "label": "M3 Pro",
-              "metric": "12-core CPU",
+              "label": "Pro",
+              "metric": "12-core engine",
               "featured": true,
-              "color": "#F05336",
+              "color": "#0071e3",
               "list": [
-                "18-core GPU",
+                "18 render lanes",
                 "Up to 36GB memory",
-                "37 billion transistors"
+                "37B transistors"
               ]
             },
             {
-              "label": "M3 Max",
-              "metric": "16-core CPU",
-              "color": "#2C4DE0",
+              "label": "Ultra",
+              "metric": "16-core engine",
+              "color": "#8b5cf6",
               "list": [
-                "40-core GPU",
+                "40 render lanes",
                 "Up to 128GB memory",
-                "92 billion transistors"
+                "92B transistors"
               ]
             }
           ]
@@ -519,7 +513,7 @@
     },
     {
       "id": "12-strip",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "motion",
@@ -529,23 +523,23 @@
           "items": [
             {
               "icon": "users",
-              "label": "Phone",
-              "color": "#2E8064"
+              "label": "Calls",
+              "color": "#10b981"
             },
             {
               "icon": "bot",
               "label": "Messages",
-              "color": "#F05336"
+              "color": "#0071e3"
             },
             {
               "icon": "browser",
-              "label": "Safari",
-              "color": "#2C4DE0"
+              "label": "Browser",
+              "color": "#0ea5e9"
             },
             {
               "icon": "shield",
-              "label": "Wallet",
-              "color": "#D97706"
+              "label": "Vault",
+              "color": "#8b5cf6"
             }
           ]
         }
@@ -553,7 +547,7 @@
     },
     {
       "id": "13-endcard",
-      "backdrop": "brand",
+      "backdrop": "paper",
       "shots": [
         {
           "type": "endcard",
@@ -561,7 +555,7 @@
           "duration": 2.4,
           "title": "Agent Video Framework",
           "subtitle": "Pure keynote craft, natively themable.",
-          "url": "github.com/agent-video-framework"
+          "url": "github.com/jackbogdan/agent-video-framework"
         }
       ]
     }

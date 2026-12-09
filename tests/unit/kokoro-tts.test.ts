@@ -31,18 +31,18 @@ afterEach(() => {
 
 describe('splitIntoSpeechChunks', () => {
   it('keeps short text as one chunk and splits multi-sentence text above maxChars', () => {
-    expect(splitIntoSpeechChunks('Hello world. Welcome to Quilt.')).toEqual([
-      'Hello world. Welcome to Quilt.',
+    expect(splitIntoSpeechChunks('Hello world. Welcome to Acme.')).toEqual([
+      'Hello world. Welcome to Acme.',
     ]);
-    expect(splitIntoSpeechChunks('Hello world. Welcome to Quilt.', 20)).toEqual([
+    expect(splitIntoSpeechChunks('Hello world. Welcome to Acme.', 20)).toEqual([
       'Hello world.',
-      'Welcome to Quilt.',
+      'Welcome to Acme.',
     ]);
   });
 
   it('splits long sentences cleanly under the max character cap', () => {
     const longSentence =
-      'Quilt orchestrates autonomous engineering agents across repositories, ' +
+      'Acme orchestrates autonomous engineering agents across repositories, ' +
       'automatically verifying pull requests against your product quality charter, ' +
       'catching regressions with real browser checks, and streaming transparent progress ' +
       'back to your team without needing any manual babysitting or context switching.';
@@ -52,16 +52,16 @@ describe('splitIntoSpeechChunks', () => {
       expect(c.length).toBeLessThanOrEqual(120);
       expect(c.trim().length).toBeGreaterThan(0);
     }
-    expect(chunks.join(' ')).toContain('Quilt orchestrates');
+    expect(chunks.join(' ')).toContain('Acme orchestrates');
     expect(chunks.join(' ')).toContain('context switching.');
   });
 });
 
 describe('buildWeightedAlignment', () => {
   it('builds monotonic character timings anchored to real chunk boundaries', () => {
-    const fullText = 'Meet Quilt. It ships verified software.';
+    const fullText = 'Meet Acme. It ships verified software.';
     const chunks = [
-      { text: 'Meet Quilt.', startSec: 0, durationSec: 1.2 },
+      { text: 'Meet Acme.', startSec: 0, durationSec: 1.2 },
       { text: 'It ships verified software.', startSec: 1.4, durationSec: 2.1 },
     ];
     const alignment = buildWeightedAlignment(chunks, fullText);
@@ -85,7 +85,7 @@ describe('buildWeightedAlignment', () => {
     // Compatible with alignmentToWords, buildSrt, and takeFromAlignment
     const clip = { index: 0, text: fullText, duration: 3.5, file: 'a.mp3', timing: 'during' as const, alignment };
     const words = alignmentToWords(clip);
-    expect(words.map(w => w.word)).toEqual(['Meet', 'Quilt.', 'It', 'ships', 'verified', 'software.']);
+    expect(words.map(w => w.word)).toEqual(['Meet', 'Acme.', 'It', 'ships', 'verified', 'software.']);
 
     const cues = buildCues(
       { segments: [], audio: [{ clipIndex: 0, file: 'a.mp3', at: 0.5, duration: 3.5 }], totalDuration: 4.5 },
@@ -98,9 +98,9 @@ describe('buildWeightedAlignment', () => {
     );
     const srt = buildSrt(cues);
     expect(srt).toContain('00:00:00,');
-    expect(srt).toContain('Meet Quilt.');
+    expect(srt).toContain('Meet Acme.');
 
-    const take = takeFromAlignment('Meet Quilt. {demo} It ships verified software.', 3.5, alignment);
+    const take = takeFromAlignment('Meet Acme. {demo} It ships verified software.', 3.5, alignment);
     const demoCue = take.cues.find(c => c.ref === 'demo');
     expect(demoCue).toBeDefined();
     expect(demoCue!.t).toBeGreaterThanOrEqual(1.3);
@@ -177,7 +177,7 @@ describe('Kokoro provider routing without API keys', () => {
         };
       };
 
-      const voiced1 = await voiceLines([{ key: 'act_0', text: 'Meet Quilt.', shotIndex: 0, lineIndex: 0 }], clipsDir, {
+      const voiced1 = await voiceLines([{ key: 'act_0', text: 'Meet Acme.', shotIndex: 0, lineIndex: 0 }], clipsDir, {
         provider: 'kokoro',
         voiceId: 'am_michael',
         fetcher: mockFetcher,
@@ -186,10 +186,10 @@ describe('Kokoro provider routing without API keys', () => {
       expect(calls).toBe(1);
       expect(voiced1[0].cached).toBe(false);
       expect(voiced1[0].duration).toBe(2.0);
-      expect(voiced1[0].alignment?.characters.join('')).toBe('Meet Quilt.');
+      expect(voiced1[0].alignment?.characters.join('')).toBe('Meet Acme.');
 
       // Second run hits content cache
-      const voiced2 = await voiceLines([{ key: 'act_0', text: 'Meet Quilt.', shotIndex: 0, lineIndex: 0 }], path.join(tmpRoot, 'clips-2'), {
+      const voiced2 = await voiceLines([{ key: 'act_0', text: 'Meet Acme.', shotIndex: 0, lineIndex: 0 }], path.join(tmpRoot, 'clips-2'), {
         provider: 'kokoro',
         voiceId: 'am_michael',
         fetcher: mockFetcher,

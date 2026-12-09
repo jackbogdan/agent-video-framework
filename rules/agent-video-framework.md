@@ -1,6 +1,6 @@
 ---
 name: Agent Video Framework
-description: "Brand-native product walkthroughs, framed screenshots, and Apple-style keynote showcases using Playwright, ffmpeg, and offline Kokoro-82M or ElevenLabs voiceover."
+description: "Brand-native product walkthroughs, framed screenshots, and keynote showcases using Playwright, ffmpeg, and offline Kokoro-82M or ElevenLabs voiceover."
 ---
 
 # Agent Video Framework Rules

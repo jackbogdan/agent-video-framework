@@ -1,0 +1,205 @@
+{
+  "format": "keynote",
+  "title": "Agent Video Framework",
+  "canvas": { "width": 1280, "height": 720, "fps": 30 },
+  "theme": {
+    "mode": "light",
+    "surfaceStyle": "studio",
+    "background": "#f5f6f9",
+    "surface": "#ffffff",
+    "ink": "#1d1d1f",
+    "inkSoft": "#6e6e73",
+    "accentA": "#0071e3",
+    "accentB": "#7c3aed",
+    "accentC": "#10b981",
+    "accentD": "#f59e0b"
+  },
+  "voice": {
+    "provider": "kokoro",
+    "voiceId": "af_heart",
+    "dtype": "fp32",
+    "settings": { "speed": 1.0 }
+  },
+  "acts": [
+    {
+      "id": "open",
+      "kind": "open",
+      "backdrop": "brand",
+      "scriptAt": 0.35,
+      "scriptTail": 0.5,
+      "script": "Meet Agent Video Framework. {cmp} Manual demos go stale on every release. {cmp.2} Now your agent renders studio videos directly from code.",
+      "shots": [
+        {
+          "id": "intro",
+          "type": "title",
+          "icon": "avf-mark.svg",
+          "text": "Agent Video Framework",
+          "tone": "ink"
+        },
+        {
+          "id": "cmp",
+          "type": "motion",
+          "template": "compare",
+          "in": "dissolve",
+          "items": [
+            {
+              "label": "Manual Editing",
+              "tone": "warn",
+              "list": [
+                "Fragile screen recordings",
+                "Hours of timeline tweaks",
+                "Stale on the next release"
+              ]
+            },
+            {
+              "label": "Agent Video Framework",
+              "tone": "ok",
+              "list": [
+                "Declarative JSON scripts",
+                "Deterministic motion rendering",
+                "Re-renders cleanly on every PR"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "formats",
+      "kind": "chapter",
+      "backdrop": "brand",
+      "scriptAt": 0.3,
+      "scriptTail": 0.5,
+      "script": "One toolkit covers three workflows. {tri.1} Live Playwright walkthroughs. {tri.2} Framed product shots. {tri.3} And full brand-native keynote films.",
+      "shots": [
+        {
+          "id": "tri",
+          "type": "motion",
+          "template": "triptych",
+          "in": "dissolve",
+          "title": "Three Workflows. One Engine.",
+          "items": [
+            {
+              "icon": "play",
+              "label": "Walkthroughs",
+              "sub": "Live UI capture & cursor",
+              "color": "#0071e3"
+            },
+            {
+              "icon": "eye",
+              "label": "Product Shots",
+              "sub": "Element-measured framing",
+              "color": "#7c3aed"
+            },
+            {
+              "icon": "sparkles",
+              "label": "Keynote Films",
+              "sub": "Brand-adaptive motion",
+              "color": "#10b981"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "kind": "chapter",
+      "backdrop": "brand",
+      "scriptAt": 0.3,
+      "scriptTail": 0.5,
+      "script": "Four deterministic stages. {pipe.1} Declarative JSON script. {pipe.2} Live UI or motion capture. {pipe.3} Offline Kokoro narration. {pipe.4} Single-pass mastered output.",
+      "shots": [
+        {
+          "id": "pipe",
+          "type": "motion",
+          "template": "diagram",
+          "in": "dissolve",
+          "subtitle": "HOW IT WORKS",
+          "title": "Four Deterministic Stages",
+          "items": [
+            {
+              "badge": "01",
+              "display": "JSON",
+              "label": "Script",
+              "sub": "Acts, cues, and brand theme tokens",
+              "color": "#0071e3"
+            },
+            {
+              "badge": "02",
+              "display": "LIVE",
+              "label": "Capture",
+              "sub": "Playwright UI or motion templates",
+              "color": "#7c3aed"
+            },
+            {
+              "badge": "03",
+              "display": "TTS",
+              "label": "Narrate",
+              "sub": "Offline Kokoro-82M or ElevenLabs",
+              "color": "#10b981"
+            },
+            {
+              "badge": "04",
+              "display": "MP4",
+              "label": "Master",
+              "sub": "Compact H.264, SRT, and HTML player",
+              "color": "#f59e0b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outputs",
+      "kind": "chapter",
+      "backdrop": "brand",
+      "scriptAt": 0.3,
+      "scriptTail": 0.5,
+      "script": "Connect via CLI, MCP, or skills. {rt.1} Export compact MP4s. {rt.2} Synced SRT captions. {rt.3} Or a live HTML code player.",
+      "shots": [
+        {
+          "id": "rt",
+          "type": "motion",
+          "template": "routing",
+          "in": "dissolve",
+          "input": { "label": "Your Repo", "icon": "code" },
+          "gate": { "label": "AVF Engine", "icon": "cpu" },
+          "items": [
+            { "icon": "play", "label": "Compact MP4", "sub": "Hardware-encoded H.264", "color": "#0071e3" },
+            { "icon": "file-check", "label": "Synced Captions", "sub": "Word-aligned SRT & VTT", "color": "#10b981" },
+            { "icon": "browser", "label": "Playable HTML", "sub": "Interactive code player", "color": "#7c3aed" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "backdrop": "brand",
+      "scriptAt": 0.2,
+      "scriptTail": 1.4,
+      "script": "{punch.1} Script. {punch.2} Narrate. {punch.3} Render. {punch.4} Ship. {end} Agent Video Framework.",
+      "shots": [
+        {
+          "id": "punch",
+          "type": "motion",
+          "template": "rsvp",
+          "items": [
+            { "label": "Script.", "tone": "light", "color": "#0071e3" },
+            { "label": "Narrate.", "tone": "dark", "color": "#7c3aed" },
+            { "label": "Render.", "tone": "light", "color": "#10b981" },
+            { "label": "Ship.", "tone": "accent", "color": "#0071e3" }
+          ]
+        },
+        {
+          "id": "end",
+          "type": "endcard",
+          "in": "dissolve",
+          "title": "Agent Video Framework",
+          "subtitle": "Portable video production for AI coding agents",
+          "url": "github.com/jackbogdan/agent-video-framework"
+        }
+      ]
+    }
+  ]
+}

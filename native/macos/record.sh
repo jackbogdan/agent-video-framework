@@ -348,7 +348,7 @@ if [ "$RUN_RECORD" = true ]; then
         exit 1
     else
         echo "ERROR: Platform '$PLATFORM' not supported by this pipeline."
-        echo "  Web: use packages/demo-engine. macOS/iOS: use Click-Browser's pipeline."
+        echo "  Web: use packages/demo-engine. macOS/iOS: use native/macos/record.sh."
         exit 1
     fi
 

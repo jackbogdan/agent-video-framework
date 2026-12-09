@@ -14,15 +14,15 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
   <link rel="stylesheet" href="./stage.css" />
   <style>
     :root {
-      --yt-bg: #0f0f0f;
-      --yt-glass: rgba(20, 20, 24, 0.62);
-      --yt-glass-strong: rgba(16, 16, 20, 0.84);
-      --yt-glass-hover: rgba(255, 255, 255, 0.16);
-      --yt-hairline: rgba(255, 255, 255, 0.14);
-      --yt-ink: #f8fafc;
-      --yt-muted: rgba(248, 250, 252, 0.72);
-      --yt-accent: ${accentHex};
-      --yt-accent-glow: color-mix(in srgb, ${accentHex} 55%, transparent);
+      --avf-bg: #0f0f0f;
+      --avf-glass: rgba(20, 20, 24, 0.62);
+      --avf-glass-strong: rgba(16, 16, 20, 0.84);
+      --avf-glass-hover: rgba(255, 255, 255, 0.16);
+      --avf-hairline: rgba(255, 255, 255, 0.14);
+      --avf-ink: #f8fafc;
+      --avf-muted: rgba(248, 250, 252, 0.72);
+      --avf-accent: ${accentHex};
+      --avf-accent-glow: color-mix(in srgb, ${accentHex} 55%, transparent);
     }
     * { box-sizing: border-box; }
     html, body {
@@ -30,8 +30,8 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       height: 100%;
       margin: 0;
       padding: 0;
-      background: var(--yt-bg);
-      color: var(--yt-ink);
+      background: var(--avf-bg);
+      color: var(--avf-ink);
       font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
       overflow: hidden;
       -webkit-font-smoothing: antialiased;
@@ -46,7 +46,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       align-items: center;
       justify-content: center;
       background:
-        radial-gradient(60% 55% at 50% 48%, color-mix(in srgb, var(--yt-accent) 14%, transparent), transparent 72%),
+        radial-gradient(60% 55% at 50% 48%, color-mix(in srgb, var(--avf-accent) 14%, transparent), transparent 72%),
         #0b0b0d;
       overflow: hidden;
       user-select: none;
@@ -92,7 +92,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
     }
     .player-shell.idle-chrome .video-hitbox { cursor: none; }
 
-    /* YouTube-style center bezel feedback icon */
+    /* Center bezel feedback icon */
     .bezel {
       position: absolute;
       left: 50%;
@@ -132,7 +132,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       background: rgba(15, 15, 18, 0.64);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
       font-size: 14px;
       font-weight: 600;
       color: #fff;
@@ -178,10 +178,10 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       max-width: 64%;
       padding: 7px 14px;
       border-radius: 999px;
-      background: var(--yt-glass);
+      background: var(--avf-glass);
       backdrop-filter: blur(22px) saturate(165%);
       -webkit-backdrop-filter: blur(22px) saturate(165%);
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
       font-size: 13.5px;
       font-weight: 500;
       color: #fff;
@@ -210,8 +210,8 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: var(--yt-accent);
-      box-shadow: 0 0 8px var(--yt-accent);
+      background: var(--avf-accent);
+      box-shadow: 0 0 8px var(--avf-accent);
     }
 
     /* Special-sauce live telemetry pill (visible when enabled or inspecting) */
@@ -221,10 +221,10 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       gap: 8px;
       padding: 7px 13px;
       border-radius: 999px;
-      background: var(--yt-glass);
+      background: var(--avf-glass);
       backdrop-filter: blur(22px) saturate(165%);
       -webkit-backdrop-filter: blur(22px) saturate(165%);
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11.5px;
       color: rgba(255, 255, 255, 0.9);
@@ -261,7 +261,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
     }
     .cc-box.on { display: block; }
 
-    /* Initial big YouTube-style play button overlay */
+    /* Initial play button overlay */
     .start-overlay {
       position: absolute;
       inset: 0;
@@ -293,8 +293,8 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
     }
     .start-overlay:hover .play-hero {
       transform: scale(1.06);
-      background: var(--yt-accent);
-      border-color: var(--yt-accent);
+      background: var(--avf-accent);
+      border-color: var(--avf-accent);
     }
     .start-meta {
       font-size: 12.5px;
@@ -305,10 +305,10 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       -webkit-backdrop-filter: blur(18px);
       padding: 6px 14px;
       border-radius: 999px;
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
     }
 
-    /* Bottom scrim + 2025/2026 YouTube Liquid Glass Floating Pills */
+    /* Bottom scrim + frosted glass floating control pills */
     .bottom-scrim {
       position: absolute;
       left: 0;
@@ -341,7 +341,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
     .player-shell.idle-chrome .yt-controls { transform: translateY(6px); }
     .player-shell.idle-chrome .top-bar { transform: translateY(-6px); }
 
-    /* Chapter-segmented YouTube Scrubber */
+    /* Chapter-segmented timeline scrubber */
     .scrubber-wrap {
       position: relative;
       height: 18px;
@@ -382,7 +382,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       position: absolute;
       inset: 0 auto 0 0;
       width: 0%;
-      background: linear-gradient(90deg, var(--yt-accent), color-mix(in srgb, var(--yt-accent) 72%, #ff5a79));
+      background: linear-gradient(90deg, var(--avf-accent), color-mix(in srgb, var(--avf-accent) 72%, #ff5a79));
       pointer-events: none;
     }
     .scrubber-dot {
@@ -393,8 +393,8 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       height: 14px;
       margin: -7px 0 0 -7px;
       border-radius: 50%;
-      background: var(--yt-accent);
-      box-shadow: 0 0 12px var(--yt-accent-glow), 0 1px 4px rgba(0, 0, 0, 0.6);
+      background: var(--avf-accent);
+      box-shadow: 0 0 12px var(--avf-accent-glow), 0 1px 4px rgba(0, 0, 0, 0.6);
       transform: scale(0);
       transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
       pointer-events: none;
@@ -409,10 +409,10 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       transform: translateX(-50%);
       padding: 7px 12px;
       border-radius: 10px;
-      background: var(--yt-glass-strong);
+      background: var(--avf-glass-strong);
       backdrop-filter: blur(22px) saturate(165%);
       -webkit-backdrop-filter: blur(22px) saturate(165%);
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
       display: none;
       flex-direction: column;
@@ -427,7 +427,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
     .scrub-tt-meta {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11px;
-      color: var(--yt-muted);
+      color: var(--avf-muted);
     }
 
     /* Floating Glass Pill Bar */
@@ -444,10 +444,10 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       height: 44px;
       padding: 0 6px;
       border-radius: 999px;
-      background: var(--yt-glass);
+      background: var(--avf-glass);
       backdrop-filter: blur(24px) saturate(170%);
       -webkit-backdrop-filter: blur(24px) saturate(170%);
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     .icon-btn {
@@ -464,7 +464,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       cursor: pointer;
       transition: background 0.14s ease, transform 0.1s ease;
     }
-    .icon-btn:hover { background: var(--yt-glass-hover); }
+    .icon-btn:hover { background: var(--avf-glass-hover); }
     .icon-btn:active { transform: scale(0.93); }
     .icon-btn svg { width: 20px; height: 20px; fill: currentColor; display: block; }
     .icon-btn.cc-active::after {
@@ -475,14 +475,14 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       bottom: 5px;
       height: 2.5px;
       border-radius: 2px;
-      background: var(--yt-accent);
+      background: var(--avf-accent);
     }
     .icon-btn.pill-active {
-      background: color-mix(in srgb, var(--yt-accent) 26%, transparent);
+      background: color-mix(in srgb, var(--avf-accent) 26%, transparent);
       color: #fff;
     }
 
-    /* Hover-expanding YouTube volume control */
+    /* Hover-expanding volume control */
     .vol-group {
       display: inline-flex;
       align-items: center;
@@ -546,7 +546,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       max-width: 240px;
       transition: background 0.14s ease;
     }
-    .chapter-btn:hover { background: var(--yt-glass-hover); }
+    .chapter-btn:hover { background: var(--avf-glass-hover); }
     .chapter-btn .ch-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .chapter-btn .ch-chev { opacity: 0.65; font-size: 14px; }
 
@@ -566,14 +566,14 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       cursor: pointer;
       transition: background 0.14s ease;
     }
-    .stitch-btn:hover { background: var(--yt-glass-hover); }
+    .stitch-btn:hover { background: var(--avf-glass-hover); }
     .stitch-btn.active {
-      background: color-mix(in srgb, var(--yt-accent) 30%, transparent);
+      background: color-mix(in srgb, var(--avf-accent) 30%, transparent);
       color: #fff;
     }
     .stitch-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-    /* Frosted YouTube Settings Popover */
+    /* Frosted settings popover */
     .settings-pop {
       position: absolute;
       right: 16px;
@@ -581,10 +581,10 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       width: 256px;
       padding: 8px;
       border-radius: 14px;
-      background: var(--yt-glass-strong);
+      background: var(--avf-glass-strong);
       backdrop-filter: blur(26px) saturate(170%);
       -webkit-backdrop-filter: blur(26px) saturate(170%);
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.56);
       display: none;
       flex-direction: column;
@@ -614,10 +614,10 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       cursor: pointer;
     }
     .spd-chip:hover { background: rgba(255, 255, 255, 0.16); }
-    .spd-chip.active { background: var(--yt-accent); color: #fff; }
+    .spd-chip.active { background: var(--avf-accent); color: #fff; }
     .toggle-btn {
       appearance: none;
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
       background: rgba(255, 255, 255, 0.08);
       color: #fff;
       font-size: 11.5px;
@@ -626,7 +626,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       border-radius: 999px;
       cursor: pointer;
     }
-    .toggle-btn.on { background: var(--yt-accent); border-color: var(--yt-accent); }
+    .toggle-btn.on { background: var(--avf-accent); border-color: var(--avf-accent); }
 
     /* Special Sauce Floating Frosted Glass Stitch Drawer */
     .stitch-drawer {
@@ -640,7 +640,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       background: rgba(15, 16, 21, 0.84);
       backdrop-filter: blur(28px) saturate(175%);
       -webkit-backdrop-filter: blur(28px) saturate(175%);
-      border: 1px solid var(--yt-hairline);
+      border: 1px solid var(--avf-hairline);
       box-shadow: 0 22px 64px rgba(0, 0, 0, 0.62);
       display: flex;
       flex-direction: column;
@@ -661,7 +661,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       align-items: center;
       justify-content: space-between;
       padding: 13px 15px;
-      border-bottom: 1px solid var(--yt-hairline);
+      border-bottom: 1px solid var(--avf-hairline);
     }
     .drawer-title {
       font-size: 13px;
@@ -680,7 +680,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       appearance: none;
       border: 1px solid transparent;
       background: rgba(255, 255, 255, 0.05);
-      color: var(--yt-muted);
+      color: var(--avf-muted);
       font-size: 12px;
       font-weight: 600;
       padding: 7px 8px;
@@ -689,7 +689,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
     }
     .drawer-tab.active {
       background: rgba(255, 255, 255, 0.14);
-      border-color: var(--yt-hairline);
+      border-color: var(--avf-hairline);
       color: #fff;
     }
     .drawer-body {
@@ -714,12 +714,12 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--yt-muted);
+      color: var(--avf-muted);
       display: flex;
       justify-content: space-between;
     }
     .kv { display: grid; grid-template-columns: 78px 1fr; gap: 4px 8px; font-size: 12px; }
-    .kv .k { color: var(--yt-muted); }
+    .kv .k { color: var(--avf-muted); }
     .kv .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; word-break: break-word; }
     .list-stack { display: flex; flex-direction: column; gap: 4px; }
     .shot-item {
@@ -736,12 +736,12 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
     }
     .shot-item:hover { background: rgba(255, 255, 255, 0.08); }
     .shot-item.active {
-      background: color-mix(in srgb, var(--yt-accent) 22%, transparent);
-      border-color: color-mix(in srgb, var(--yt-accent) 55%, transparent);
+      background: color-mix(in srgb, var(--avf-accent) 22%, transparent);
+      border-color: color-mix(in srgb, var(--avf-accent) 55%, transparent);
     }
     .shot-meta-left { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
     .shot-meta-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
-    .shot-meta-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--yt-muted); }
+    .shot-meta-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--avf-muted); }
     .shot-badge {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 10.5px;
@@ -762,7 +762,7 @@ export function buildPlayerHtml(title: string, bundleJson: string, accentHex = '
       background: rgba(255, 255, 255, 0.04);
     }
     .asset-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
-    .asset-size { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--yt-muted); flex: 0 0 auto; }
+    .asset-size { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--avf-muted); flex: 0 0 auto; }
     .tab-pane { display: none; flex-direction: column; gap: 10px; }
     .tab-pane.active { display: flex; }
 
@@ -1140,7 +1140,7 @@ export function buildPlayerScript(): string {
     document.addEventListener('fullscreenchange', fitStage);
     fitStage();
 
-    // Build YouTube chapter segments along the scrubber
+    // Build chapter segments along the scrubber
     const chapSegEls = chapters.map((ch) => {
       const seg = document.createElement('div');
       seg.className = 'chap-seg';

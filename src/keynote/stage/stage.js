@@ -1329,49 +1329,37 @@
     return sq;
   }
 
-  function makeSiliconPattern(parent, variant, isLight, accentColor) {
+  function makeModulePattern(parent, variant, isLight, accentColor) {
     const svg = svgEl('svg', { class: 'bp-micro-svg', viewBox: '0 0 200 200', preserveAspectRatio: 'none' }, parent);
     const stroke = isLight
-      ? 'rgba(15,23,42,0.18)'
-      : (accentColor ? `color-mix(in srgb, ${accentColor} 48%, rgba(255,255,255,0.22))` : 'rgba(125,211,252,0.3)');
-    const fill = isLight
-      ? 'rgba(15,23,42,0.06)'
-      : (accentColor ? `color-mix(in srgb, ${accentColor} 12%, rgba(255,255,255,0.04))` : 'rgba(125,211,252,0.08)');
-    const mode = variant % 5;
+      ? 'rgba(23,22,20,0.08)'
+      : (accentColor ? `color-mix(in srgb, ${accentColor} 28%, rgba(255,255,255,0.10))` : 'rgba(255,255,255,0.12)');
+    const mode = variant % 4;
     if (mode === 0) {
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) {
-        svgEl('rect', { x: 6 + c * 48, y: 6 + r * 38, width: 42, height: 32, rx: 1, fill, stroke, 'stroke-width': '0.9' }, svg);
-        svgEl('line', { x1: 12 + c * 48, y1: 15 + r * 38, x2: 42 + c * 48, y2: 15 + r * 38, stroke, 'stroke-width': '0.65' }, svg);
-        svgEl('line', { x1: 12 + c * 48, y1: 23 + r * 38, x2: 42 + c * 48, y2: 23 + r * 38, stroke, 'stroke-width': '0.65' }, svg);
-        svgEl('line', { x1: 12 + c * 48, y1: 31 + r * 38, x2: 42 + c * 48, y2: 31 + r * 38, stroke, 'stroke-width': '0.65' }, svg);
+      // Architectural drafting grid lines
+      for (let k = 1; k <= 3; k++) {
+        svgEl('line', { x1: 0, y1: k * 50, x2: 200, y2: k * 50, stroke, 'stroke-width': '0.9' }, svg);
+        svgEl('line', { x1: k * 50, y1: 0, x2: k * 50, y2: 200, stroke, 'stroke-width': '0.9' }, svg);
       }
     } else if (mode === 1) {
-      for (let c = 0; c < 10; c++) {
-        svgEl('rect', { x: 6 + c * 19, y: 6, width: 15, height: 188, fill, stroke, 'stroke-width': '0.75' }, svg);
-        for (let r = 0; r < 14; r++) {
-          svgEl('line', { x1: 8 + c * 19, y1: 16 + r * 13, x2: 19 + c * 19, y2: 16 + r * 13, stroke, 'stroke-width': '0.6' }, svg);
-        }
-      }
+      // Minimal geometric corner arcs
+      svgEl('circle', { cx: 200, cy: 200, r: 90, fill: 'none', stroke, 'stroke-width': '1.1' }, svg);
+      svgEl('circle', { cx: 200, cy: 200, r: 140, fill: 'none', stroke, 'stroke-width': '0.85', 'stroke-dasharray': '4 5' }, svg);
     } else if (mode === 2) {
-      for (let r = 0; r < 10; r++) for (let c = 0; c < 8; c++) {
-        svgEl('rect', { x: 6 + c * 24, y: 6 + r * 19, width: 20, height: 15, fill: (r + c) % 3 === 0 ? fill : 'none', stroke, 'stroke-width': '0.75' }, svg);
-      }
-    } else if (mode === 3) {
-      for (let r = 0; r < 8; r++) {
-        svgEl('rect', { x: 6, y: 8 + r * 23.5, width: 188, height: 17, fill, stroke, 'stroke-width': '0.8' }, svg);
-        for (let c = 1; c < 14; c++) {
-          svgEl('line', { x1: 6 + c * 13.5, y1: 8 + r * 23.5, x2: 6 + c * 13.5, y2: 25 + r * 23.5, stroke, 'stroke-width': '0.6' }, svg);
-        }
+      // Clean horizontal rule strata
+      for (let r = 1; r <= 5; r++) {
+        svgEl('line', { x1: 16, y1: r * 34, x2: 184, y2: r * 34, stroke, 'stroke-width': '0.85' }, svg);
       }
     } else {
-      for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
-        svgEl('rect', { x: 6 + c * 19, y: 6 + r * 19, width: 15, height: 15, fill: (r % 2 === 0 && c % 2 === 0) ? fill : 'none', stroke, 'stroke-width': '0.75' }, svg);
-      }
+      // Subtle isometric diagonal ticks
+      svgEl('line', { x1: 120, y1: 0, x2: 200, y2: 80, stroke, 'stroke-width': '1' }, svg);
+      svgEl('line', { x1: 155, y1: 0, x2: 200, y2: 45, stroke, 'stroke-width': '1' }, svg);
+      svgEl('line', { x1: 0, y1: 150, x2: 50, y2: 200, stroke, 'stroke-width': '1' }, svg);
     }
     return svg;
   }
 
-  /* ── 1. Compare: Pure Unboxed Apple Before / After Split ──────────────── */
+  /* ── 1. Compare: Pure Unboxed Before / After Split ───────────────────── */
   function motionCompare(root, s) {
     const { palette } = setupMotionSurface(root, s, false, false);
     const stage = el('div', 'cmp-stage', root);
@@ -1421,44 +1409,86 @@
     };
   }
 
-  /* ── 2. Blueprint: Pure Apple M4 Silicon Die + 1px Hairline Callout ───── */
+  /* ── 2. Blueprint: Themable Modular System Breakdown + Hairline Callout ─ */
   function motionBlueprint(root, s) {
-    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, true, false);
+    const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false, false);
     const isLight = !isDark && !isEditorial;
     if (isLight) root.classList.add('bp-light');
     const stage = el('div', 'bp-stage', root);
     const dieWrap = el('div', 'bp-die-wrap', stage);
-    const die = el('div', 'bp-die', dieWrap);
-    if (s.data.title) el('div', 'bp-die-mark', die, s.data.title);
+    const frame = el('div', 'bp-frame', dieWrap);
     const items = s.data.items || [];
     const areas = s.data.areas || [];
-    if (areas.length) {
-      die.style.gridTemplateAreas = areas.map((r) => `"${r}"`).join(' ');
-      const cols = areas[0].trim().split(/\s+/).length;
-      die.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-      die.style.gridTemplateRows = `repeat(${areas.length}, minmax(0, 1fr))`;
-    } else {
-      const cols = items.length <= 4 ? 2 : 3;
-      die.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+
+    let counterNode = null;
+    if (s.data.title || s.data.subtitle) {
+      const fHead = el('div', 'bp-frame-head', frame);
+      const fLeft = el('div', 'bp-frame-title-wrap', fHead);
+      el('span', 'bp-frame-dot', fLeft);
+      if (s.data.title) el('div', 'bp-frame-title', fLeft, s.data.title);
+      counterNode = el(
+        'div',
+        'bp-frame-meta',
+        fHead,
+        s.data.subtitle || `01 / ${String(Math.max(1, items.length)).padStart(2, '0')}`,
+      );
     }
 
+    const grid = el('div', 'bp-grid', frame);
+    if (areas.length) {
+      grid.style.gridTemplateAreas = areas.map((r) => `"${r}"`).join(' ');
+      const cols = areas[0].trim().split(/\s+/).length;
+      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      grid.style.gridTemplateRows = `repeat(${areas.length}, minmax(0, 1fr))`;
+    } else {
+      const cols = items.length <= 4 ? 2 : 3;
+      grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    }
+
+    const defaultGlyphs = ['layers', 'globe', 'shield', 'code', 'terminal', 'sparkles'];
     const blocks = items.map((it, i) => {
       const color = it.color || palette[i % palette.length];
-      const b = el('div', 'bp-block', die);
+      const b = el('div', 'bp-block', grid);
       if (it.area) b.style.gridArea = it.area;
       b.style.setProperty('--bp-c', color);
-      makeSiliconPattern(b, i, isLight || isEditorial, color);
-      return { node: b, it, color };
+      el('div', 'bp-block-bar', b);
+      if (!isEditorial) makeModulePattern(b, i, isLight, color);
+
+      const top = el('div', 'bp-block-top', b);
+      const glyphName = (s.icons && s.icons[i]) || it.icon || defaultGlyphs[i % defaultGlyphs.length];
+      const icBox = el('div', 'bp-block-icon', top);
+      const icGlyph = el('div', 'bp-block-glyph', icBox);
+      maskIcon(icGlyph, glyphName);
+      el('div', 'bp-block-index', top, it.badge || String(i + 1).padStart(2, '0'));
+
+      const body = el('div', 'bp-block-body', b);
+      el('div', 'bp-block-label', body, it.label || '');
+      if (it.sub || it.metric) el('div', 'bp-block-sub', body, it.sub || it.metric);
+
+      const foot = el('div', 'bp-block-lines', b);
+      el('span', 'bp-line-a', foot);
+      el('span', 'bp-line-b', foot);
+      return { node: b, it, color, idx: i };
     });
 
     const leaderSvg = svgEl('svg', { class: 'bp-leader-svg' }, stage);
+    const baseStroke = isEditorial
+      ? 'rgba(23,22,20,0.52)'
+      : (isLight ? 'rgba(29,29,31,0.42)' : 'rgba(255,255,255,0.42)');
     const leaderLine = svgEl('path', {
       fill: 'none',
-      stroke: isLight || isEditorial ? 'rgba(29,29,31,0.45)' : 'rgba(255,255,255,0.48)',
-      'stroke-width': '1.2',
+      stroke: baseStroke,
+      'stroke-width': '1.6',
+      'stroke-linecap': 'square',
+    }, leaderSvg);
+    const leaderDot = svgEl('circle', {
+      r: '4.5',
+      fill: palette[0],
+      opacity: '0',
     }, leaderSvg);
 
     const detail = el('div', 'bp-detail', stage);
+    const dKicker = el('div', 'bp-detail-kicker', detail, '');
     const dTitle = el('div', 'bp-detail-title', detail, '');
     const dSpecs = el('div', 'bp-detail-specs', detail);
 
@@ -1468,8 +1498,8 @@
 
     return (lt) => {
       const dieQ = spring(lt - 0.08, 0.55);
-      die.style.opacity = String(clamp(lt / 0.25, 0, 1));
-      die.style.transform = `scale(${0.94 + 0.06 * dieQ})`;
+      frame.style.opacity = String(clamp(lt / 0.25, 0, 1));
+      frame.style.transform = `scale(${0.95 + 0.05 * dieQ})`;
 
       let k = 0;
       times.forEach((t, i) => { if (lt >= t) k = i; });
@@ -1480,42 +1510,54 @@
       blocks.forEach((b, i) => {
         const isAct = i === k;
         b.node.classList.toggle('active', isAct);
-        b.node.style.opacity = String(isAct ? 1 : 0.72);
+        b.node.style.opacity = String(isAct ? 1 : (isEditorial ? 0.78 : 0.68));
       });
 
       const cur = blocks[k];
       if (!cur) return;
       if (lastActive !== k) {
         lastActive = k;
+        detail.style.setProperty('--bp-c', cur.color);
+        dKicker.textContent = cur.it.badge || `${String(k + 1).padStart(2, '0')} / ${String(blocks.length).padStart(2, '0')}`;
         dTitle.textContent = cur.it.label || '';
         dSpecs.innerHTML = '';
         (cur.it.list || []).forEach((line) => el('div', 'bp-spec-line', dSpecs, line));
+        if (counterNode && !s.data.subtitle) {
+          counterNode.textContent = `${String(k + 1).padStart(2, '0')} / ${String(blocks.length).padStart(2, '0')}`;
+        }
+        leaderLine.setAttribute('stroke', isEditorial ? cur.color : baseStroke);
+        leaderDot.setAttribute('fill', cur.color);
       }
       detail.style.opacity = String(clamp(since / 0.2, 0, 1));
       detail.style.transform = `translateY(${(1 - spring(since, 0.42)) * 12}px)`;
 
-      // Razor-clean horizontal 1px hairline leader aligned to active block (exact Apple M4 geometry)
+      // Clean orthogonal leader connecting the active module to the right-hand detail panel
       const sr = stage.getBoundingClientRect();
+      const fr = frame.getBoundingClientRect();
       const br = cur.node.getBoundingClientRect();
       const dr = detail.getBoundingClientRect();
       if (sr.width > 10 && br.width > 4) {
         const x1 = br.right - sr.left + 2;
         const y1 = br.top + br.height / 2 - sr.top;
-        const x2 = dr.left - sr.left - 12;
-        const y2 = dr.top + 18 - sr.top;
-        const mx = x1 + (x2 - x1) * 0.45;
-        const dPath = Math.abs(y2 - y1) < 28
+        const xEdge = fr.right - sr.left + 20;
+        const x2 = dr.left - sr.left - 14;
+        const y2 = dr.top + 28 - sr.top;
+        const mx = Math.max(xEdge, x1 + (x2 - x1) * 0.55);
+        const dPath = Math.abs(y2 - y1) < 22
           ? `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y1.toFixed(1)}`
           : `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y2.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-        const len = Math.abs(x2 - x1) + Math.abs(y2 - y1) + 4;
+        const len = Math.abs(mx - x1) + Math.abs(y2 - y1) + Math.abs(x2 - mx) + 8;
         leaderLine.setAttribute('d', dPath);
         leaderLine.setAttribute('stroke-dasharray', len.toFixed(1));
         leaderLine.setAttribute('stroke-dashoffset', (len * (1 - u)).toFixed(1));
+        leaderDot.setAttribute('cx', x1.toFixed(1));
+        leaderDot.setAttribute('cy', y1.toFixed(1));
+        leaderDot.setAttribute('opacity', String(clamp(since / 0.16, 0, 1)));
       }
     };
   }
 
-  /* ── 3. Routing: WWDC24 Constellation Mesh + Aura Halo + Unboxed Nodes ── */
+  /* ── 3. Routing: Constellation Mesh + Aura Halo + Unboxed Nodes ──────── */
   function motionRouting(root, s) {
     const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false, false);
 
@@ -1557,7 +1599,7 @@
     makeSquircle(inNode, inpSpec.icon || 'terminal', palette[0]);
     el('div', 'rt-branch-title', inNode, inpSpec.label);
 
-    const gateSpec = s.data.gate || { label: 'Private Cloud Compute', icon: 'shield' };
+    const gateSpec = s.data.gate || { label: 'Policy Gateway', icon: 'shield' };
     const gate = el('div', 'rt-gate', canvas);
     const aura = el('div', 'rt-gate-aura', gate);
     const core = el('div', 'rt-gate-core', aura);
@@ -1655,7 +1697,7 @@
     };
   }
 
-  /* ── 4. Curve: Pure Apple WWDC22 Performance vs. Power (Zero Fill) ────── */
+  /* ── 4. Curve: 2-Axis Performance vs. Power (Zero Area Fill) ─────────── */
   function motionCurve(root, s) {
     const { isEditorial, isDark, palette } = setupMotionSurface(root, s, false, false);
     const stage = el('div', 'ak-stage', root);
@@ -1698,8 +1740,8 @@
     const defaultHero = [[0.08, 0.36], [0.16, 0.66], [0.26, 0.84], [0.36, 0.94], [0.44, 0.98]];
     const defaultBase = [[0.18, 0.24], [0.34, 0.44], [0.50, 0.60], [0.68, 0.72], [0.86, 0.80]];
     const items = (s.data.items && s.data.items.length ? s.data.items : [
-      { label: 'M2', featured: true, points: defaultHero },
-      { label: '10-core PC laptop chip', points: defaultBase },
+      { label: 'Engine v2', featured: true, points: defaultHero },
+      { label: 'Baseline runtime', points: defaultBase },
     ]);
 
     const smoothPath = (pts) => {
@@ -1888,7 +1930,7 @@
     };
   }
 
-  /* ── 6. Reflow: WWDC25 Oversized Lush Icon Grid Narrowing ─────────────── */
+  /* ── 6. Reflow: Oversized Icon Grid Radial Narrowing ─────────────────── */
   function motionReflow(root, s) {
     const { palette } = setupMotionSurface(root, s, false, true);
     const stage = el('div', 'ak-stage', root);
@@ -1979,7 +2021,7 @@
     };
   }
 
-  /* ── 7. Agenda: Pure WWDC24 Chapter Index Stack ───────────────────────── */
+  /* ── 7. Agenda: Chapter Index Stack ──────────────────────────────────── */
   function motionAgenda(root, s) {
     const { palette } = setupMotionSurface(root, s, false, false);
     const wrap = el('div', 'ag-wrap', root);
@@ -2022,7 +2064,7 @@
     };
   }
 
-  /* ── 8. RSVP: WWDC25 Pure Center-Locked Feature / Verb Punch ──────────── */
+  /* ── 8. RSVP: Center-Locked Kinetic Feature / Verb Punch ─────────────── */
   function motionRsvp(root, s) {
     const palette = themePalette();
     const isEditorial = film.theme?.surfaceStyle === 'editorial';
@@ -2105,7 +2147,7 @@
     };
   }
 
-  /* ── 9. Showcase: WWDC25 Razor-Clean Device + Side Feature Title ──────── */
+  /* ── 9. Showcase: Razor-Clean Device + Side Feature Title ────────────── */
   function motionShowcase(root, s) {
     const { palette } = setupMotionSurface(root, s, false, true);
     const items = s.data.items || [];
@@ -2185,7 +2227,7 @@
     };
   }
 
-  /* ── 11. Matrix: Pure Apple M3 / M3 Pro / M3 Max Unboxed Scale Lineup ─── */
+  /* ── 11. Matrix: Proportional Unboxed Tier Lineup ────────────────────── */
   function motionMatrix(root, s) {
     const { isEditorial, palette } = setupMotionSurface(root, s, false, false);
     const stage = el('div', 'ak-stage', root);
@@ -2206,7 +2248,7 @@
       const chip = el('div', 'mtx-chip-vis', embStage);
       chip.style.width = `${chipW}px`;
       chip.style.height = `${chipH}px`;
-      if (!isEditorial) makeSiliconPattern(chip, i + 1, false, color);
+      if (!isEditorial) makeModulePattern(chip, i + 1, false, color);
 
       el('div', 'mtx-name', col, it.label || '');
       if (it.metric || it.display) el('div', 'mtx-metric', col, it.metric || it.display);
@@ -2236,7 +2278,7 @@
     };
   }
 
-  /* ── 12. Strip: WWDC25 Oversized Icons Gliding Across Frosted Ribbon ──── */
+  /* ── 12. Strip: Oversized Icons Gliding Across Frosted Ribbon ────────── */
   function motionStrip(root, s) {
     const { palette } = setupMotionSurface(root, s, false, true);
     const wrap = el('div', 'stp-stage', root);
@@ -2818,7 +2860,7 @@
     const docEl = document.documentElement;
     const theme = spec.theme || {};
     const isDarkTheme = theme.mode === 'dark';
-    const surfaceStyle = theme.surfaceStyle || 'apple';
+    const surfaceStyle = theme.surfaceStyle || 'studio';
     docEl.classList.add(`style-${surfaceStyle}`, `theme-${isDarkTheme ? 'dark' : 'light'}`);
     docEl.classList.toggle('subtitle-safe', Boolean(spec.subtitleSafeZone));
     docEl.style.setProperty('--w', `${spec.canvas.width}px`);

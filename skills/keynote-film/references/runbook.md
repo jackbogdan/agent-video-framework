@@ -303,7 +303,7 @@ python3 S/validate-film.py FILM.json OUT     # A1–A11
 | v13 | Coloured bars that never became the UI | UI beats are real recordings or morphs that land on the real element (R12) |
 | v13 | A text list for three modes | The product's own glyphs, focus on each name |
 | v13 | Logos in a small grid | Bleed past every edge; big tiles |
-| v13 | Equal dark bento cards | Apple bento: mixed sizes, one motion and colour per tile |
+| v13 | Equal dark bento cards | Studio bento: mixed sizes, one motion and colour per tile |
 | v14 | Drone over a generic house with rooftop HVAC units | Aerial as an architect's clean work, placed by the floor plan |
 | v14 | Turbo footage | Ship H3 Max (`--max`); Turbo (the default) for prompt and pipeline tests |
 | v14 | A gradient word lost its last letter | Gradient text fits its tile (`background-clip: text` cuts overflow) |

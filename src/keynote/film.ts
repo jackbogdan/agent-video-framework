@@ -299,7 +299,7 @@ export interface Film {
     inkSoft?: string;
     border?: string;
     radius?: number | string;
-    surfaceStyle?: 'editorial' | 'apple' | 'glass';
+    surfaceStyle?: 'editorial' | 'studio' | 'glass';
     displayWeight?: number;
     font?: string;
     display?: string;

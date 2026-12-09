@@ -5,7 +5,7 @@
              [--mix 0.85]
 
 For models capped below 1080p (HeyGen Video 1: 1344x768). Each frame goes through the model
-(spandrel loads Real-ESRGAN/ESRGAN weights; Apple GPU via MPS, else CUDA, else CPU), then is
+(spandrel loads Real-ESRGAN/ESRGAN weights; Metal GPU via MPS, else CUDA, else CPU), then is
 resized to --res. --mix blends the model's frame with a plain Lanczos upscale (1.0 = model only):
 the model invents fine texture per frame, and a little Lanczos keeps gravel and shrubs from
 shimmering. Trim to the range the edit uses (--from/--to): it's the slow part. No audio is kept.

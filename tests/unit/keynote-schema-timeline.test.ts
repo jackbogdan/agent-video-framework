@@ -773,8 +773,8 @@ describe('scripted acts (one continuous take)', () => {
     const withEyebrow: Film = {
       ...film([]),
       acts: [
-        { id: 'open', kind: 'open', shots: [{ type: 'title', eyebrow: 'Current AI · Product Showcase', text: 'Quilt', tone: 'gradient' }] },
-        { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'Quilt' }] },
+        { id: 'open', kind: 'open', shots: [{ type: 'title', eyebrow: 'Acme Corp · Product Showcase', text: 'Acme', tone: 'gradient' }] },
+        { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'Acme' }] },
       ],
     };
     const r1 = validateFilm(withEyebrow);
@@ -784,8 +784,8 @@ describe('scripted acts (one continuous take)', () => {
     const cleanBrand: Film = {
       ...film([]),
       acts: [
-        { id: 'open', kind: 'open', shots: [{ type: 'title', text: 'Quilt', tone: 'gradient' }] },
-        { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'Quilt' }] },
+        { id: 'open', kind: 'open', shots: [{ type: 'title', text: 'Acme', tone: 'gradient' }] },
+        { id: 'close', kind: 'close', shots: [{ type: 'endcard', title: 'Acme' }] },
       ],
     };
     const r2 = validateFilm(cleanBrand);

@@ -1,9 +1,4 @@
-# Announcement grammar — what Apple-style launch videos actually do
-
-> Third pass (frame-level, one full session): see
-> [`session-breakdown-wwdc26-platform.md`](../../../../plugins/shared/keynote/skills/keynote/references/research/session-breakdown-wwdc26-platform.md)
-> for measured motion, easing, sets and sound. Where it disagrees with the
-> earlier notes below (for example, dissolves and word-by-word titles), it wins.
+# Announcement grammar — what studio launch keynotes actually do
 
 Research notes behind the `keynote` film format. Everything here is our own
 measurement and paraphrase; no source footage or transcripts live in this repo.
@@ -15,11 +10,11 @@ video), `ffmpeg` scene scores, EBU R128 loudness, and frame contact sheets.
 
 | Kind | Examples | Runtime |
 | --- | --- | --- |
-| Full keynote | WWDC 2026 (76 min) | 1 |
-| Feature film ("Introducing …") | iOS design language, iPhone 18 Pro, iPhone Duo, Siri, VoiceOver, Safari privacy | 36 s – 4.5 min |
-| Kinetic spot | Creator Studio | 35 s |
-| Highlights / recap | WWDC 2025 highlights, September 2026 recap | 95–135 s |
-| Behind the scenes | "An Apple Event shot on iPhone" | 136 s |
+| Full keynote | Full platform launch keynote (75 min) | 1 |
+| Feature film ("Introducing …") | Design language, flagship hardware, assistant, accessibility, browser privacy | 36 s – 4.5 min |
+| Kinetic spot | Fast typography product spot | 35 s |
+| Highlights / recap | Event highlights & recap reels | 95–135 s |
+| Behind the scenes | Production featurette | 136 s |
 
 Reproduce: see `Research method` at the end.
 
@@ -73,7 +68,7 @@ The same five-step order recurs for almost every feature:
 | **Name** | Say what it is in a noun phrase. Often shown as a title word. | 1 phrase |
 | **Pain** | A relatable moment: "we've all been in that spot where…" | 1–2 phrases |
 | **Show** | The UI doing it, silently or with sparse narration. The picture carries it. | 3–10 s |
-| **Proof** | A specific number: "up to 30% faster", "5x", "back to iPhone 11". | 1 phrase + stat card |
+| **Proof** | A specific number: "up to 30% faster", "5x", "back to 5 generations ago". | 1 phrase + stat card |
 | **Reach** | Who gets it / where it works: "and it works in your apps automatically". | 1 phrase |
 
 Small features are batched: a stat card plus a scrolling list of one-line
@@ -101,10 +96,10 @@ to signal breadth without explaining each.
 | **Cross-dissolve** | Between chapters, from presenter to establishing shot | 0.4–0.8 s. Rare inside a chapter. |
 | **Push into the screen** | Presenter / device → full-bleed UI | Camera scales toward the display until the UI fills the frame, then cut to the clean capture. |
 | **Pull out to the device** | Full-bleed UI → device-on-backdrop | The reverse. Re-establishes context before the next beat. |
-| **UI lift-off** | UI element leaves the screen and floats, enlarged, on a plain backdrop | The single most "Apple" software move: isolate a chip, bubble or toggle at 3–6x scale with a soft shadow. |
+| **UI lift-off** | UI element leaves the screen and floats, enlarged, on a plain backdrop | A signature software reveal: isolate a chip, bubble, or toggle at 3–6x scale with a soft shadow. |
 | **Backdrop colour change** | New feature within a chapter | Each feature owns a soft gradient colour; the change itself is the transition. |
 | **Word-by-word type build** | Title cards, claims, kinetic spots | Each word blurs, rises or scales in on its own beat, ~150–300 ms apart. |
-| **Match cut** | Same element across two contexts (phone → Mac) | Keep the element's screen position constant across the cut. |
+| **Match cut** | Same element across two contexts (mobile → desktop) | Keep the element's screen position constant across the cut. |
 
 Camera moves inside a UI shot are slow and eased (ease-in-out, 1–3 s), frame
 exactly one region of interest, and settle before the narration names it.
@@ -133,12 +128,12 @@ What the frames show about production:
 - **Rig.** Cinema lighting, gimbals, jibs and slider moves; presenter pieces are
   locked-off or slow-moving. Colour is bright, low-contrast and neutral white.
 
-## How this maps to Recursive
+## How this maps to the `keynote` engine
 
-We cannot (and should not) rent Apple Park. The scalable version keeps the
-grammar and swaps the expensive parts:
+You do not need an architectural film campus to keep the same editorial grammar.
+The scalable version keeps the pacing and swaps the expensive parts:
 
-| Apple | Recursive `keynote` format |
+| Broadcast Keynote | AVF `keynote` format |
 | --- | --- |
 | Presenter on a set | Optional `presenter` shot from any camera, with auto lower third; voice-over-only is first-class. |
 | Device on a white/gradient backdrop | `screen` shot: the app window on a per-chapter gradient with a virtual camera. |
@@ -154,7 +149,7 @@ grammar and swaps the expensive parts:
 ## Presenters and live demos (second pass)
 
 The first pass measured rhythm and missed the storytelling. A frame-by-frame
-pass over the WWDC 2026 demo segments and the September 2026 event found the
+pass over live-demo keynote segments found the
 following.
 
 ### The presenter is the spine
@@ -171,7 +166,7 @@ following.
 
 ### Demos are split-screen and real time
 - The standard software demo puts the **presenter on the left half and the
-  device on the right**, with hands in frame or the Mac screen. It runs in real
+  device on the right**, with hands in frame or the desktop screen. It runs in real
   time for 60–120 s with no freeze frames.
 - Cut-aways to full-screen UI are for detail only. A white card with the
   feature name (one gradient word) precedes each new feature.
@@ -194,8 +189,7 @@ following.
 - Narration is voiced as one continuous read: each line is synthesized with its
   neighbours as context, using conversational voice settings.
 - Still missing without new footage: a filmed presenter, and demos recorded
-  as 30–90 s stories instead of 6–18 s gestures. See the shoot list in the
-  `/keynote` skill (`plugins/shared/keynote`).
+  as 30–90 s stories instead of 6–18 s gestures. See `skills/keynote-film/references/runbook.md` for capture guidelines.
 
 ## Research method
 

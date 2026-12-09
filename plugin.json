@@ -3,7 +3,7 @@
   "id": "agent-video-framework",
   "name": "Agent Video Framework",
   "version": "1.0.0",
-  "description": "Automated product walkthrough videos, framed product shots, and Apple-style keynote showcases with Playwright, ffmpeg, and offline Kokoro-82M or ElevenLabs voiceover.",
+  "description": "Automated product walkthrough videos, framed product shots, and keynote showcases with Playwright, ffmpeg, and offline Kokoro-82M or ElevenLabs voiceover.",
   "author": {
     "name": "Jack Bogdan"
   },

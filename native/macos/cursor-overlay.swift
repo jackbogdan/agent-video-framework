@@ -1454,7 +1454,7 @@ func cursorAt(time: TimeInterval, in timeline: [CursorFrame]) -> (CursorFrame, C
 }
 
 // MARK: - Device Frame Interior Mask
-// Matches the logic from iphone-frame.swift: scan each row of the device frame
+// Scan each row of the device frame mask
 // to find the opaque bezel edges, inset slightly, and fill between them.
 // The resulting grayscale image (white = inside device screen) is used with
 // CGContext.clip(to:mask:) so video frames never bleed outside the rounded corners.
@@ -1605,7 +1605,7 @@ func processVideo(inputPath: String, outputPath: String, script: RecordingScript
     let frameRate = videoTrack.nominalFrameRate
     let scale = videoWidth > 2000 ? 2 : 1
 
-    // iPhone 16 Pro device frame constants (from frame-video-ios.sh / iphone-frame.swift)
+    // Mobile device frame constants (1406x2822 bezel around 1206x2622 viewport)
     let iosFrameW = 1406, iosFrameH = 2822
     let iosScreenX = 102, iosScreenY = 100
     let iosScreenW = 1206, iosScreenH = 2622
@@ -2132,7 +2132,7 @@ func processVideo(inputPath: String, outputPath: String, script: RecordingScript
                 adaptor.append(pb, withPresentationTime: pts)
             }
         } else if let deviceFrame = deviceFrame {
-            // iOS with device frame — same compositing as iphone-frame.swift:
+            // Mobile viewport with device bezel frame:
             // gradient background → mask-clipped video → device frame on top → tap indicators
 
             let frameRect = CGRect(

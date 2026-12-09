@@ -1,0 +1,75 @@
+1
+00:00:00,350 --> 00:00:02,360
+Meet Agent Video Framework.
+
+2
+00:00:02,408 --> 00:00:05,180
+Manual demos go stale on every release.
+
+3
+00:00:05,228 --> 00:00:09,125
+Now your agent renders studio videos directly from code.
+
+4
+00:00:09,353 --> 00:00:11,702
+One toolkit covers three workflows.
+
+5
+00:00:11,747 --> 00:00:13,753
+Live Playwright walkthroughs.
+
+6
+00:00:13,797 --> 00:00:15,296
+Framed product shots.
+
+7
+00:00:15,340 --> 00:00:17,753
+And full brand-native keynote films.
+
+8
+00:00:17,991 --> 00:00:20,207
+Four deterministic stages.
+
+9
+00:00:20,262 --> 00:00:22,323
+Declarative JSON script.
+
+10
+00:00:22,377 --> 00:00:24,547
+Live UI or motion capture.
+
+11
+00:00:24,601 --> 00:00:29,166
+Offline Kokoro narration. Single-pass mastered output.
+
+12
+00:00:29,397 --> 00:00:32,860
+Connect via CLI, MCP, or skills.
+
+13
+00:00:32,927 --> 00:00:35,147
+Export compact MP4s.
+
+14
+00:00:35,213 --> 00:00:37,358
+Synced SRT captions.
+
+15
+00:00:37,424 --> 00:00:40,147
+Or a live HTML code player.
+
+16
+00:00:40,886 --> 00:00:41,512
+Script.
+
+17
+00:00:41,555 --> 00:00:42,243
+Narrate.
+
+18
+00:00:42,286 --> 00:00:42,912
+Render.
+
+19
+00:00:42,955 --> 00:00:45,011
+Ship. Agent Video Framework.

@@ -71,7 +71,7 @@ ln -s /ABS/PATH/TO/agent-video-framework/skills/* ~/.claude/skills/
 
 ---
 
-## 3. Google Antigravity
+## 3. Antigravity
 
 1. Register the MCP server in `~/.gemini/config/mcp_config.json`:
    ```json
@@ -92,7 +92,7 @@ ln -s /ABS/PATH/TO/agent-video-framework/skills/* ~/.claude/skills/
 
 ---
 
-## 4. OpenAI Codex CLI
+## 4. Codex CLI
 
 1. Add the MCP server in `~/.codex/config.toml`:
    ```toml

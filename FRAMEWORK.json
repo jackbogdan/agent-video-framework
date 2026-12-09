@@ -1,7 +1,7 @@
 {
   "name": "agent-video-framework",
   "version": "1.0.0",
-  "description": "Portable AI-agent framework for product walkthrough videos, framed product shots, and Apple-style keynote announcement films.",
+  "description": "Portable AI-agent framework for product walkthrough videos, framed product shots, and keynote announcement films.",
   "entryDocs": {
     "readme": "README.md",
     "agentGuide": "AGENTS.md",
@@ -81,7 +81,7 @@
     {
       "id": "keynote-film",
       "path": "skills/keynote-film/SKILL.md",
-      "purpose": "Apple-style launch and release announcement films: script, generated architectural set with drone bookends and LED wall, real UI beats, motion graphics, continuous voice takes, ducked music master (-16 LUFS), and rubric validation.",
+      "purpose": "Keynote launch and release announcement films: script, generated architectural set with drone bookends and LED wall, real UI beats, motion graphics, continuous voice takes, ducked music master (-16 LUFS), and rubric validation.",
       "references": [
         "skills/keynote-film/references/runbook.md",
         "skills/keynote-film/references/announcement-grammar.md",
@@ -98,7 +98,9 @@
         "examples/keynote-film.example.json",
         "examples/KEYNOTE.example.md",
         "examples/hybrid-showcase/README.md",
-        "examples/hybrid-showcase/film.json"
+        "examples/hybrid-showcase/film.json",
+        "examples/keynote-formats-showcase/film.json",
+        "examples/repo-primer/film.json"
       ]
     }
   ],
@@ -107,7 +109,7 @@
       "id": "hybrid-showcase",
       "dir": "examples/hybrid-showcase",
       "command": "npm run example:hybrid",
-      "purpose": "Self-contained hybrid product showcase mixing real Playwright walkthrough clips with polished Apple-style interstitials (title, words, stat, lift, bento, recap, endcard) with zero image or video generation."
+      "purpose": "Self-contained hybrid product showcase mixing real Playwright walkthrough clips with polished keynote-style interstitials (title, words, stat, lift, bento, recap, endcard) with zero image or video generation."
     }
   ],
   "nativeHelpers": {

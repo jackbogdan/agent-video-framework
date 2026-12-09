@@ -1,9 +1,8 @@
 # Motion policy: when things move, and how
 
-This is the `keynote` renderer's animation heuristic. It is derived from
-frame-level reads of two sessions: WWDC 2026 "Platform improvements" and the
-September 2024 event's iPhone section with the outdoor video wall. Springs use
-Apple's SwiftUI defaults. When a film and this policy disagree, the policy wins.
+This is the `keynote` renderer's animation heuristic, derived from frame-level
+analysis of modern hardware and platform launch keynotes. Springs use critically
+damped zero-bounce physics. When a film and this policy disagree, the policy wins.
 
 ## The rule
 
@@ -41,13 +40,11 @@ chapter changes, is a cut.
 - Two independent motions at once (camera plus type, or type plus type).
 - Motion blur on anything the camera isn't moving.
 
-## Springs (SwiftUI reference)
-- `Animation.smooth` / `Spring(duration: 0.5, bounce: 0)` is SwiftUI's default
-  no-bounce spring. With zero bounce it is critically damped:
+## Critically damped springs
+- Default no-bounce spring (`duration: 0.5`, `bounce: 0`) is critically damped:
   `x(t) = 1 − (1 + ωt)·e^(−ωt)`, with `ω = 2π / duration`.
-- `ContentTransition.numericText(countsDown:)` is Apple's numeric content
-  transition: digits change individually rather than the whole string
-  cross-fading. Our numeric roll is the film-scale version of that idea.
+- Per-digit numeric transitions roll individual digits vertically rather than
+  cross-fading the entire string.
 
 ## Sets
 - A video wall is a **single, flat, bright wall in a real space**, framed wide
